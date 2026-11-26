@@ -6,9 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export default async function GuruKelasPage() {
-  const user = await requirePageRole(["GURU_KELAS"]);
+  const user = await requirePageRole(["GURU_KELAS", "SUPER_ADMIN"]);
   const kelasAmpuan = await prisma.kelas.findMany({
-    where: { waliKelasId: user.id },
+    where: user.peran === "SUPER_ADMIN" ? undefined : { waliKelasId: user.id },
     include: { _count: { select: { siswa: true } }, tahunAjaran: true },
     orderBy: [{ nama: "asc" }],
   });

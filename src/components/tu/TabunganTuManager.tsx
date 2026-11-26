@@ -31,9 +31,11 @@ interface AuditItem {
 export function TabunganTuManager({
   initialRecords,
   initialAudits,
+  readOnly = false,
 }: {
   initialRecords: TabunganTuRow[];
   initialAudits: AuditItem[];
+  readOnly?: boolean;
 }) {
   const [records, setRecords] = useState(initialRecords);
   const [audits, setAudits] = useState(initialAudits);
@@ -102,6 +104,11 @@ export function TabunganTuManager({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan daftar tabungan dan jejak auditnya.
+        </Alert>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {success && <Alert variant="success">{success}</Alert>}
 
@@ -143,6 +150,7 @@ export function TabunganTuManager({
                         <Input
                           type="number"
                           min={1}
+                          disabled={readOnly}
                           value={editingNominal[r.id] ?? String(r.nominal)}
                           onChange={(e) =>
                             setEditingNominal((prev) => ({ ...prev, [r.id]: e.target.value }))
@@ -153,6 +161,7 @@ export function TabunganTuManager({
                         <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                           <input
                             type="checkbox"
+                            disabled={readOnly}
                             checked={editingCeklis[r.id] ?? false}
                             onChange={(e) =>
                               setEditingCeklis((prev) => ({
@@ -168,6 +177,7 @@ export function TabunganTuManager({
                       </td>
                       <td className="py-2.5 pr-3">
                         <Input
+                          disabled={readOnly}
                           value={editingCatatan[r.id] ?? ""}
                           onChange={(e) =>
                             setEditingCatatan((prev) => ({ ...prev, [r.id]: e.target.value }))
@@ -176,9 +186,13 @@ export function TabunganTuManager({
                         />
                       </td>
                       <td className="py-2.5">
-                        <Button size="sm" onClick={() => handleSave(r)}>
-                          Simpan & Validasi
-                        </Button>
+                        {!readOnly ? (
+                          <Button size="sm" onClick={() => handleSave(r)}>
+                            Simpan & Validasi
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-slate-400">Baca-saja</span>
+                        )}
                       </td>
                     </tr>
                   ))

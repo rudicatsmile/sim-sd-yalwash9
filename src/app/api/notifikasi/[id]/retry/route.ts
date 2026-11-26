@@ -8,7 +8,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiAuth(req, ["TU_UMUM", "GURU_KELAS", "GURU_BIDANG"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "GURU_KELAS", "GURU_BIDANG", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
@@ -21,7 +21,11 @@ export async function POST(
     return NextResponse.json({ error: "Catatan notifikasi tidak ditemukan." }, { status: 404 });
   }
 
-  if (auth.user.peran !== "TU_UMUM" && notif.tugas?.pembuatId !== auth.user.id) {
+  if (
+    auth.user.peran !== "TU_UMUM" &&
+    auth.user.peran !== "SUPER_ADMIN" &&
+    notif.tugas?.pembuatId !== auth.user.id
+  ) {
     return NextResponse.json(
       { error: "Anda tidak berhak mengirim ulang notifikasi ini." },
       { status: 403 }

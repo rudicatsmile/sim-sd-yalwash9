@@ -48,11 +48,13 @@ export function TugasJurnalManager({
   initialTugas,
   initialJurnal,
   todayStr,
+  readOnly = false,
 }: {
   allowedPairs: PairOption[];
   initialTugas: TugasRow[];
   initialJurnal: JurnalRow[];
   todayStr: string;
+  readOnly?: boolean;
 }) {
   const [tugasList, setTugasList] = useState(initialTugas);
   const [jurnalList, setJurnalList] = useState(initialJurnal);
@@ -168,10 +170,15 @@ export function TugasJurnalManager({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan seluruh tugas kelas dan jurnal mengajar.
+        </Alert>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {success && <Alert variant="success">{success}</Alert>}
 
-      {allowedPairs.length === 0 ? (
+      {!readOnly && (allowedPairs.length === 0 ? (
         <Alert variant="warning">
           Belum ada kelas dan mata pelajaran yang ditugaskan ke akun Anda. Hubungi TU Umum.
         </Alert>
@@ -307,7 +314,7 @@ export function TugasJurnalManager({
             </CardContent>
           </Card>
         </div>
-      )}
+      ))}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>

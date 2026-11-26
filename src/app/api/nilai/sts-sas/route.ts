@@ -7,7 +7,7 @@ import { validateGradingContext } from "@/lib/calculators/nilai-api-helper";
 import { recalculateNilaiMapelForStudent } from "@/lib/calculators/nilai";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["GURU_BIDANG"]);
+  const auth = await requireApiAuth(req, ["GURU_BIDANG", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const kelasId = req.nextUrl.searchParams.get("kelasId");
@@ -16,9 +16,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "kelasId dan mapelId wajib diisi." }, { status: 400 });
   }
 
-  const scope = await verifyTeacherClassSubjectScope({ user: auth.user, kelasId, mapelId });
-  if (!scope.allowed) {
-    return NextResponse.json({ error: scope.reason }, { status: 403 });
+  if (auth.user.peran !== "SUPER_ADMIN") {
+    const scope = await verifyTeacherClassSubjectScope({ user: auth.user, kelasId, mapelId });
+    if (!scope.allowed) {
+      return NextResponse.json({ error: scope.reason }, { status: 403 });
+    }
   }
 
   const kelas = await prisma.kelas.findUnique({

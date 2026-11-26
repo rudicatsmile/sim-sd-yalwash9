@@ -5,9 +5,9 @@ import { AbsensiManager } from "@/components/guru/AbsensiManager";
 import { Alert } from "@/components/ui/alert";
 
 export default async function GuruKelasAbsensiPage() {
-  const user = await requirePageRole(["GURU_KELAS"]);
+  const user = await requirePageRole(["GURU_KELAS", "SUPER_ADMIN"]);
   const kelasList = await prisma.kelas.findMany({
-    where: { waliKelasId: user.id },
+    where: user.peran === "SUPER_ADMIN" ? undefined : { waliKelasId: user.id },
     select: { id: true, nama: true },
     orderBy: [{ nama: "asc" }],
   });
@@ -25,7 +25,11 @@ export default async function GuruKelasAbsensiPage() {
       {kelasList.length === 0 ? (
         <Alert variant="warning">Anda belum ditugaskan sebagai wali kelas.</Alert>
       ) : (
-        <AbsensiManager kelasList={kelasList} todayStr={todayStr} />
+        <AbsensiManager
+          kelasList={kelasList}
+          todayStr={todayStr}
+          readOnly={user.peran === "SUPER_ADMIN"}
+        />
       )}
     </DashboardShell>
   );

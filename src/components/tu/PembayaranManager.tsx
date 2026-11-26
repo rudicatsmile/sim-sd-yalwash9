@@ -32,10 +32,12 @@ export function PembayaranManager({
   siswaList,
   tahunAjaranId,
   initialList,
+  readOnly = false,
 }: {
   siswaList: SiswaOpt[];
   tahunAjaranId: string;
   initialList: PembayaranRow[];
+  readOnly?: boolean;
 }) {
   const [list, setList] = useState(initialList);
   const [siswaId, setSiswaId] = useState(siswaList[0]?.id ?? "");
@@ -115,9 +117,15 @@ export function PembayaranManager({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan seluruh progres pembayaran tanpa hak validasi/ubah.
+        </Alert>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {success && <Alert variant="success">{success}</Alert>}
 
+      {!readOnly && (
       <Card>
         <CardHeader>
           <CardTitle>Input Progres Pembayaran (FR-TU-04)</CardTitle>
@@ -200,6 +208,7 @@ export function PembayaranManager({
           </form>
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -246,9 +255,13 @@ export function PembayaranManager({
                       </td>
                       <td className="py-2.5">
                         {p.status !== "TERVALIDASI" ? (
-                          <Button size="sm" onClick={() => handleValidasi(p)}>
-                            Validasi
-                          </Button>
+                          !readOnly ? (
+                            <Button size="sm" onClick={() => handleValidasi(p)}>
+                              Validasi
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-slate-400">Menunggu TU Keuangan</span>
+                          )
                         ) : (
                           <span className="text-xs text-emerald-700 font-medium">
                             Tervalidasi ({p.tervalidasiOleh?.nama ?? "TU Keuangan"})

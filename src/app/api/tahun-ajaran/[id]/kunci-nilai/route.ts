@@ -7,7 +7,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;

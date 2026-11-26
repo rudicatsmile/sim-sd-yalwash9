@@ -5,6 +5,7 @@ import { kelasSchema } from "@/lib/validators/fase1";
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth(req, [
+    "SUPER_ADMIN",
     "TU_UMUM",
     "TU_KEUANGAN",
     "GURU_KELAS",

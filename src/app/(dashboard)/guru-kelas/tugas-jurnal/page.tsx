@@ -5,7 +5,8 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { TugasJurnalManager } from "@/components/guru/TugasJurnalManager";
 
 export default async function GuruKelasTugasJurnalPage() {
-  const user = await requirePageRole(["GURU_KELAS"]);
+  const user = await requirePageRole(["GURU_KELAS", "SUPER_ADMIN"]);
+  const isSuperAdmin = user.peran === "SUPER_ADMIN";
   const { kelasList, mapelList } = await getTeacherAssignedKelasAndMapel(user);
 
   const allowedPairs = kelasList.flatMap((k) =>
@@ -21,12 +22,12 @@ export default async function GuruKelasTugasJurnalPage() {
 
   const [tugasList, jurnalList] = await Promise.all([
     prisma.tugas.findMany({
-      where: { kelas: { waliKelasId: user.id } },
+      where: isSuperAdmin ? undefined : { kelas: { waliKelasId: user.id } },
       include: { kelas: { select: { id: true, nama: true } }, mapel: { select: { id: true, nama: true } } },
       orderBy: [{ createdAt: "desc" }],
     }),
     prisma.jurnal.findMany({
-      where: { kelas: { waliKelasId: user.id } },
+      where: isSuperAdmin ? undefined : { kelas: { waliKelasId: user.id } },
       include: { kelas: { select: { id: true, nama: true } }, mapel: { select: { id: true, nama: true } } },
       orderBy: [{ tanggal: "desc" }, { createdAt: "desc" }],
     }),
@@ -45,6 +46,7 @@ export default async function GuruKelasTugasJurnalPage() {
         initialTugas={tugasList.map((t) => ({ ...t, tenggat: t.tenggat.toISOString() }))}
         initialJurnal={jurnalList.map((j) => ({ ...j, tanggal: j.tanggal.toISOString().slice(0, 10) }))}
         todayStr={todayStr}
+        readOnly={isSuperAdmin}
       />
     </DashboardShell>
   );

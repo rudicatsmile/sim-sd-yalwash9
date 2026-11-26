@@ -7,6 +7,18 @@ const prisma = new PrismaClient();
 async function main() {
   const defaultPasswordHash = await bcrypt.hash("Password123!", 12);
 
+  const superAdmin = await prisma.user.upsert({
+    where: { username: "super_admin" },
+    update: { nama: "Super Admin Aplikasi", peran: "SUPER_ADMIN", statusAktif: true },
+    create: {
+      username: "super_admin",
+      passwordHash: defaultPasswordHash,
+      nama: "Super Admin Aplikasi",
+      peran: "SUPER_ADMIN",
+      statusAktif: true,
+    },
+  });
+
   const tuUmum = await prisma.user.upsert({
     where: { username: "tu_umum" },
     update: {},

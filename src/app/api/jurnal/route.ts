@@ -5,7 +5,7 @@ import { verifyTeacherClassSubjectScope } from "@/lib/rbac/teacher-scope";
 import { jurnalSchema } from "@/lib/validators/fase2";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["GURU_KELAS", "GURU_BIDANG"]);
+  const auth = await requireApiAuth(req, ["GURU_KELAS", "GURU_BIDANG", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const kelasId = req.nextUrl.searchParams.get("kelasId");
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       ...whereClause,
       kelas: { waliKelasId: auth.user.id },
     };
-  } else {
+  } else if (auth.user.peran === "GURU_BIDANG") {
     const jadwals = await prisma.jadwalMapel.findMany({
       where: { guruId: auth.user.id },
       select: { kelasId: true, mapelId: true },

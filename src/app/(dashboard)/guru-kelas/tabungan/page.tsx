@@ -5,16 +5,19 @@ import { TabunganGuruManager } from "@/components/guru/TabunganGuruManager";
 import { Alert } from "@/components/ui/alert";
 
 export default async function GuruKelasTabunganPage() {
-  const user = await requirePageRole(["GURU_KELAS"]);
+  const user = await requirePageRole(["GURU_KELAS", "SUPER_ADMIN"]);
+  const isSuperAdmin = user.peran === "SUPER_ADMIN";
 
   const [siswaList, records] = await Promise.all([
     prisma.siswa.findMany({
-      where: { kelas: { waliKelasId: user.id }, statusAktif: true },
+      where: isSuperAdmin
+        ? { statusAktif: true }
+        : { kelas: { waliKelasId: user.id }, statusAktif: true },
       include: { kelas: { select: { nama: true } } },
       orderBy: [{ nama: "asc" }],
     }),
     prisma.tabungan.findMany({
-      where: { siswa: { kelas: { waliKelasId: user.id } } },
+      where: isSuperAdmin ? undefined : { siswa: { kelas: { waliKelasId: user.id } } },
       include: { siswa: { select: { id: true, nis: true, nama: true } } },
       orderBy: [{ tanggal: "asc" }, { createdAt: "asc" }],
     }),
@@ -50,6 +53,7 @@ export default async function GuruKelasTabunganPage() {
             siswa: r.siswa,
           }))}
           todayStr={todayStr}
+          readOnly={isSuperAdmin}
         />
       )}
     </DashboardShell>

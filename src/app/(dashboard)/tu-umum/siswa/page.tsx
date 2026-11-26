@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { SiswaManager } from "@/components/tu/SiswaManager";
 
 export default async function TuUmumSiswaPage() {
-  const user = await requirePageRole(["TU_UMUM"]);
+  const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
   const [siswaList, kelasList] = await Promise.all([
     prisma.siswa.findMany({
@@ -31,7 +31,11 @@ export default async function TuUmumSiswaPage() {
           Kelola data master siswa (NIS & NISN unik) dan impor CSV/Excel.
         </p>
       </div>
-      <SiswaManager initialSiswa={serialized} kelasList={kelasList} />
+      <SiswaManager
+        initialSiswa={serialized}
+        kelasList={kelasList}
+        readOnly={user.peran === "SUPER_ADMIN"}
+      />
     </DashboardShell>
   );
 }

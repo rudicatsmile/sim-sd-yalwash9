@@ -54,6 +54,24 @@ export async function verifyTeacherClassSubjectScope(params: {
 }
 
 export async function getTeacherAssignedKelasAndMapel(user: AuthUser) {
+  if (user.peran === "SUPER_ADMIN") {
+    const [kelasList, mapelList, jadwalList] = await Promise.all([
+      prisma.kelas.findMany({
+        include: { tahunAjaran: true, _count: { select: { siswa: true } } },
+        orderBy: [{ nama: "asc" }],
+      }),
+      prisma.mataPelajaran.findMany({ orderBy: [{ nama: "asc" }] }),
+      prisma.jadwalMapel.findMany({
+        include: {
+          kelas: { include: { tahunAjaran: true, _count: { select: { siswa: true } } } },
+          mapel: true,
+        },
+        orderBy: [{ hari: "asc" }, { jamMulai: "asc" }],
+      }),
+    ]);
+    return { kelasList, mapelList, jadwalList };
+  }
+
   if (user.peran === "GURU_KELAS") {
     const kelasList = await prisma.kelas.findMany({
       where: { waliKelasId: user.id },

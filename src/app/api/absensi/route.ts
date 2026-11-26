@@ -6,7 +6,7 @@ import { absensiBulkSchema } from "@/lib/validators/fase2";
 import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["GURU_KELAS"]);
+  const auth = await requireApiAuth(req, ["GURU_KELAS", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const kelasId = req.nextUrl.searchParams.get("kelasId");
@@ -16,9 +16,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Parameter kelasId wajib diisi." }, { status: 400 });
   }
 
-  const scope = await verifyTeacherClassSubjectScope({ user: auth.user, kelasId });
-  if (!scope.allowed) {
-    return NextResponse.json({ error: scope.reason }, { status: 403 });
+  if (auth.user.peran !== "SUPER_ADMIN") {
+    const scope = await verifyTeacherClassSubjectScope({ user: auth.user, kelasId });
+    if (!scope.allowed) {
+      return NextResponse.json({ error: scope.reason }, { status: 403 });
+    }
   }
 
   const [siswaList, records] = await Promise.all([

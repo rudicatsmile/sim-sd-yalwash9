@@ -6,7 +6,7 @@ import { NotifikasiConfigPanel } from "@/components/tu/NotifikasiConfigPanel";
 import { NotifikasiMonitor } from "@/components/notifikasi/NotifikasiMonitor";
 
 export default async function TuNotifikasiPage() {
-  const user = await requirePageRole(["TU_UMUM"]);
+  const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
   const [config, list] = await Promise.all([
     getNotifikasiConfig(),

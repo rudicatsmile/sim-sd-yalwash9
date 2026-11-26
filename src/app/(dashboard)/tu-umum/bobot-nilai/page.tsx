@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { BobotNilaiManager } from "@/components/tu/BobotNilaiManager";
 
 export default async function TuBobotNilaiPage() {
-  const user = await requirePageRole(["TU_UMUM"]);
+  const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
   const [tahunList, mapelList, configs] = await Promise.all([
     prisma.tahunAjaran.findMany({ orderBy: [{ isAktif: "desc" }, { nama: "desc" }] }),

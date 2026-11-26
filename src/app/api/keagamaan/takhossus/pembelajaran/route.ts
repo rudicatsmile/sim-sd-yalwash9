@@ -5,7 +5,7 @@ import { pembelajaranTakhossusSchema } from "@/lib/validators/fase4";
 import { evaluateTakhossusPembelajaran } from "@/lib/calculators/tahfiz";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TIM_KEAGAMAAN"]);
+  const auth = await requireApiAuth(req, ["TIM_KEAGAMAAN", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const siswaId = req.nextUrl.searchParams.get("siswaId");

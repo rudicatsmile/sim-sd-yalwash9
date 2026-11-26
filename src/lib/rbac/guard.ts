@@ -7,6 +7,7 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
 import { verifyCsrfOrigin } from "@/lib/auth/csrf";
 
 export const ROLE_HOME_PATH: Record<Peran, string> = {
+  SUPER_ADMIN: "/super-admin",
   TU_UMUM: "/tu-umum",
   TU_KEUANGAN: "/tu-keuangan",
   GURU_KELAS: "/guru-kelas",
@@ -16,6 +17,7 @@ export const ROLE_HOME_PATH: Record<Peran, string> = {
 };
 
 export const ROLE_LABEL: Record<Peran, string> = {
+  SUPER_ADMIN: "Super Admin",
   TU_UMUM: "TU Umum",
   TU_KEUANGAN: "TU Keuangan",
   GURU_KELAS: "Guru Kelas",

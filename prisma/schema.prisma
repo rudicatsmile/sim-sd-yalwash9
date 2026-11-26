@@ -8,6 +8,7 @@ datasource db {
 }
 
 enum Peran {
+  SUPER_ADMIN
   TU_UMUM
   TU_KEUANGAN
   GURU_KELAS

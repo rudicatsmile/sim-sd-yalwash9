@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 export default async function TuUmumDashboardPage() {
-  const user = await requirePageRole(["TU_UMUM"]);
+  const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
   const [totalSiswa, totalKelas, totalMapel, totalUser, tahunAktif] = await Promise.all([
     prisma.siswa.count(),

@@ -6,6 +6,7 @@ export const loginSchema = z.object({
 });
 
 export const PERAN_VALUES = [
+  "SUPER_ADMIN",
   "TU_UMUM",
   "TU_KEUANGAN",
   "GURU_KELAS",

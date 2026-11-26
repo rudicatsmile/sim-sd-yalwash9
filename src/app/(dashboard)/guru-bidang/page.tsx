@@ -6,9 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export default async function GuruBidangPage() {
-  const user = await requirePageRole(["GURU_BIDANG"]);
+  const user = await requirePageRole(["GURU_BIDANG", "SUPER_ADMIN"]);
   const jadwal = await prisma.jadwalMapel.findMany({
-    where: { guruId: user.id },
+    where: user.peran === "SUPER_ADMIN" ? undefined : { guruId: user.id },
     include: { mapel: true, kelas: true },
     orderBy: [{ hari: "asc" }, { jamMulai: "asc" }],
   });

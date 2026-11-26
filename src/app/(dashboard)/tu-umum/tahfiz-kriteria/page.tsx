@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { KriteriaTahfizManager } from "@/components/tu/KriteriaTahfizManager";
 
 export default async function TuTahfizKriteriaPage() {
-  const user = await requirePageRole(["TU_UMUM"]);
+  const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
   const [saliha, takhossus] = await Promise.all([
     getKriteriaTahfiz("SALIHA"),
     getKriteriaTahfiz("TAKHOSSUS"),

@@ -25,9 +25,11 @@ interface SiswaAbsensiRow {
 export function AbsensiManager({
   kelasList,
   todayStr,
+  readOnly = false,
 }: {
   kelasList: KelasOption[];
   todayStr: string;
+  readOnly?: boolean;
 }) {
   const [kelasId, setKelasId] = useState(kelasList[0]?.id ?? "");
   const [tanggal, setTanggal] = useState(todayStr);
@@ -101,6 +103,11 @@ export function AbsensiManager({
 
   return (
     <div className="space-y-4">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan absensi harian tanpa hak ubah.
+        </Alert>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {success && <Alert variant="success">{success}</Alert>}
 
@@ -167,8 +174,9 @@ export function AbsensiManager({
                                 <button
                                   key={st}
                                   type="button"
+                                  disabled={readOnly}
                                   onClick={() =>
-                                    setStatusMap((prev) => ({ ...prev, [s.id]: st }))
+                                    !readOnly && setStatusMap((prev) => ({ ...prev, [s.id]: st }))
                                   }
                                   className={`rounded-md px-2.5 py-1 text-xs font-medium border cursor-pointer ${
                                     active
@@ -188,6 +196,7 @@ export function AbsensiManager({
                         </td>
                         <td className="py-2.5">
                           <Input
+                            disabled={readOnly}
                             placeholder="Opsional..."
                             value={catatanMap[s.id] ?? ""}
                             onChange={(e) =>
@@ -201,7 +210,7 @@ export function AbsensiManager({
                 </tbody>
               </table>
             </div>
-            {siswaList.length > 0 && (
+            {!readOnly && siswaList.length > 0 && (
               <div className="flex justify-end">
                 <Button type="submit" disabled={saving}>
                   {saving ? "Menyimpan..." : "Simpan Absensi Kelas"}

@@ -7,7 +7,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const peranParam = req.nextUrl.searchParams.get("peran") as Peran | null;
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const body = await req.json().catch(() => null);
@@ -40,6 +40,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message ?? "Data akun tidak valid.", issues: parsed.error.issues },
       { status: 400 }
+    );
+  }
+
+  // Pencegahan eskalasi hak akses: TU Umum tidak boleh membuat akun SUPER_ADMIN
+  if (auth.user.peran === "TU_UMUM" && parsed.data.peran === "SUPER_ADMIN") {
+    return NextResponse.json(
+      { error: "Hanya Super Admin yang berwenang membuat akun Super Admin." },
+      { status: 403 }
     );
   }
 

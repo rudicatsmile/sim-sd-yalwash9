@@ -39,9 +39,11 @@ type SubSumatif = "SUMATIF_HARIAN" | "STS" | "SAS";
 export function PenilaianManager({
   allowedPairs,
   todayStr,
+  readOnly = false,
 }: {
   allowedPairs: PairOption[];
   todayStr: string;
+  readOnly?: boolean;
 }) {
   const [pairIdx, setPairIdx] = useState("0");
   const [jenis, setJenis] = useState<JenisPenilaian>("FORMATIF");
@@ -165,6 +167,11 @@ export function PenilaianManager({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan rekap penilaian seluruh mapel dan kelas.
+        </Alert>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {success && <Alert variant="success">{success}</Alert>}
       {selectedPair?.nilaiTerkunci && (
@@ -227,6 +234,7 @@ export function PenilaianManager({
         </CardContent>
       </Card>
 
+      {!readOnly && (
       <Card>
         <CardHeader>
           <CardTitle>
@@ -312,6 +320,7 @@ export function PenilaianManager({
           </form>
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardHeader>

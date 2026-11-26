@@ -5,7 +5,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { TugasJurnalManager } from "@/components/guru/TugasJurnalManager";
 
 export default async function GuruBidangTugasJurnalPage() {
-  const user = await requirePageRole(["GURU_BIDANG"]);
+  const user = await requirePageRole(["GURU_BIDANG", "SUPER_ADMIN"]);
   const { jadwalList } = await getTeacherAssignedKelasAndMapel(user);
 
   const pairMap = new Map<
@@ -63,6 +63,7 @@ export default async function GuruBidangTugasJurnalPage() {
         initialTugas={tugasList.map((t) => ({ ...t, tenggat: t.tenggat.toISOString() }))}
         initialJurnal={jurnalList.map((j) => ({ ...j, tanggal: j.tanggal.toISOString().slice(0, 10) }))}
         todayStr={todayStr}
+        readOnly={user.peran === "SUPER_ADMIN"}
       />
     </DashboardShell>
   );

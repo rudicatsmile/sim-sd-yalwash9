@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { PenilaianManager } from "@/components/guru/PenilaianManager";
 
 export default async function GuruBidangPenilaianPage() {
-  const user = await requirePageRole(["GURU_BIDANG"]);
+  const user = await requirePageRole(["GURU_BIDANG", "SUPER_ADMIN"]);
   const { jadwalList } = await getTeacherAssignedKelasAndMapel(user);
 
   const pairMap = new Map<
@@ -38,7 +38,11 @@ export default async function GuruBidangPenilaianPage() {
           Input nilai Formatif, Sumatif Harian, STS, dan SAS. Nilai akhir dihitung otomatis sesuai bobot.
         </p>
       </div>
-      <PenilaianManager allowedPairs={Array.from(pairMap.values())} todayStr={todayStr} />
+      <PenilaianManager
+        allowedPairs={Array.from(pairMap.values())}
+        todayStr={todayStr}
+        readOnly={user.peran === "SUPER_ADMIN"}
+      />
     </DashboardShell>
   );
 }

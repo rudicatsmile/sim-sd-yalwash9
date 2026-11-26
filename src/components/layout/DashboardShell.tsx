@@ -7,11 +7,14 @@ import type { Peran } from "@prisma/client";
 import {
   BookOpen,
   CalendarClock,
+  Eye,
+  FileText,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
   School,
+  ShieldCheck,
   Users,
   Wallet,
   X,
@@ -27,6 +30,23 @@ interface NavItem {
 }
 
 const ROLE_MENUS: Record<Peran, NavItem[]> = {
+  SUPER_ADMIN: [
+    { href: "/super-admin", label: "Hub Super Admin", icon: <ShieldCheck className="h-4 w-4" /> },
+    { href: "/super-admin/audit-log", label: "AuditLog Sistem", icon: <FileText className="h-4 w-4" /> },
+    { href: "/tu-umum/akun", label: "Kelola Akun & Wali", icon: <Users className="h-4 w-4" /> },
+    { href: "/tu-umum/bobot-nilai", label: "Bobot & Kunci Nilai", icon: <BookOpen className="h-4 w-4" /> },
+    { href: "/tu-umum/tahfiz-kriteria", label: "Kriteria Tahfiz", icon: <School className="h-4 w-4" /> },
+    { href: "/tu-umum/notifikasi", label: "Notifikasi WhatsApp", icon: <CalendarClock className="h-4 w-4" /> },
+    { href: "/tu-umum/siswa", label: "Pantau Siswa", icon: <Eye className="h-4 w-4" /> },
+    { href: "/tu-umum/mapel-jadwal", label: "Pantau Mapel & Jadwal", icon: <Eye className="h-4 w-4" /> },
+    { href: "/tu-umum/tabungan", label: "Pantau Tabungan", icon: <Eye className="h-4 w-4" /> },
+    { href: "/tu-keuangan", label: "Pantau Pembayaran", icon: <Eye className="h-4 w-4" /> },
+    { href: "/guru-kelas/absensi", label: "Pantau Absensi", icon: <Eye className="h-4 w-4" /> },
+    { href: "/guru-kelas/tugas-jurnal", label: "Pantau Tugas & Jurnal", icon: <Eye className="h-4 w-4" /> },
+    { href: "/guru-bidang/penilaian", label: "Pantau Penilaian", icon: <Eye className="h-4 w-4" /> },
+    { href: "/keagamaan", label: "Pantau Keagamaan", icon: <Eye className="h-4 w-4" /> },
+    { href: "/orang-tua", label: "Pantau Tampilan Ortu", icon: <Eye className="h-4 w-4" /> },
+  ],
   TU_UMUM: [
     { href: "/tu-umum", label: "Ringkasan TU", icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: "/tu-umum/siswa", label: "Data Siswa & Impor", icon: <GraduationCap className="h-4 w-4" /> },
@@ -60,6 +80,7 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
 };
 
 const ROLE_BADGE_LABEL: Record<Peran, string> = {
+  SUPER_ADMIN: "Super Admin",
   TU_UMUM: "TU Umum",
   TU_KEUANGAN: "TU Keuangan",
   GURU_KELAS: "Guru Kelas",
@@ -90,8 +111,8 @@ export function DashboardShell({
   }
 
   const navContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-6">
+    <div className="flex h-full flex-col justify-between p-4 overflow-y-auto">
+      <div className="space-y-5">
         <div className="flex items-center gap-2.5 px-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold">
             SY
@@ -111,7 +132,7 @@ export function DashboardShell({
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
                     ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -125,7 +146,7 @@ export function DashboardShell({
         </nav>
       </div>
 
-      <div className="border-t border-slate-200 pt-4 space-y-3">
+      <div className="border-t border-slate-200 pt-4 mt-4 space-y-3">
         <div className="px-2 space-y-1">
           <p className="text-sm font-semibold text-slate-900 truncate">{user.nama}</p>
           <Badge>{ROLE_BADGE_LABEL[user.peran]}</Badge>
@@ -146,7 +167,6 @@ export function DashboardShell({
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-slate-50">
-      {/* Header Mobile */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-700 text-white text-xs font-bold">
@@ -164,25 +184,19 @@ export function DashboardShell({
         </Button>
       </header>
 
-      {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-slate-900/40"
-            onClick={() => setMobileOpen(false)}
-          />
+          <div className="fixed inset-0 bg-slate-900/40" onClick={() => setMobileOpen(false)} />
           <aside className="relative z-50 w-72 max-w-[80vw] bg-white shadow-xl">
             {navContent}
           </aside>
         </div>
       )}
 
-      {/* Desktop Sidebar */}
       <aside className="hidden md:block md:w-64 md:shrink-0 border-r border-slate-200 bg-white">
         <div className="sticky top-0 h-screen">{navContent}</div>
       </aside>
 
-      {/* Main Content */}
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mx-auto max-w-6xl space-y-6">{children}</div>
       </main>

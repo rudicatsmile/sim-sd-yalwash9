@@ -3,6 +3,7 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
 import type { Peran } from "@prisma/client";
 
 const ROLE_HOME: Record<Peran, string> = {
+  SUPER_ADMIN: "/super-admin",
   TU_UMUM: "/tu-umum",
   TU_KEUANGAN: "/tu-keuangan",
   GURU_KELAS: "/guru-kelas",
@@ -12,6 +13,7 @@ const ROLE_HOME: Record<Peran, string> = {
 };
 
 const ROUTE_PREFIX_ROLE: Array<{ prefix: string; role: Peran }> = [
+  { prefix: "/super-admin", role: "SUPER_ADMIN" },
   { prefix: "/tu-umum", role: "TU_UMUM" },
   { prefix: "/tu-keuangan", role: "TU_KEUANGAN" },
   { prefix: "/guru-kelas", role: "GURU_KELAS" },
@@ -72,7 +74,8 @@ export async function middleware(req: NextRequest) {
     if (!session) {
       return buildRedirect(req, "/login", pathname);
     }
-    if (session.peran !== matched.role) {
+    // SUPER_ADMIN dapat membuka seluruh rute modul untuk memantau semua fitur
+    if (session.peran !== "SUPER_ADMIN" && session.peran !== matched.role) {
       return buildRedirect(req, ROLE_HOME[session.peran]);
     }
   }

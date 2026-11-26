@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { KeagamaanManager } from "@/components/keagamaan/KeagamaanManager";
 
 export default async function KeagamaanPage() {
-  const user = await requirePageRole(["TIM_KEAGAMAAN"]);
+  const user = await requirePageRole(["TIM_KEAGAMAAN", "SUPER_ADMIN"]);
 
   const [siswaList, suratList, setoran, ujianSaliha, pembelajaran, ujianTakhossus] =
     await Promise.all([
@@ -85,6 +85,7 @@ export default async function KeagamaanPage() {
           materiTakhossus: Number(x.materiTakhossus),
           nilaiTotal: Number(x.nilaiTotal),
         }))}
+        readOnly={user.peran === "SUPER_ADMIN"}
       />
     </DashboardShell>
   );

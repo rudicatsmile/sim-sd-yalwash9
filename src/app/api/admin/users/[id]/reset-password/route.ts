@@ -9,7 +9,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
@@ -22,9 +22,19 @@ export async function POST(
     );
   }
 
-  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true } });
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { id: true, username: true, peran: true },
+  });
   if (!user) {
     return NextResponse.json({ error: "Akun tidak ditemukan." }, { status: 404 });
+  }
+
+  if (auth.user.peran === "TU_UMUM" && user.peran === "SUPER_ADMIN") {
+    return NextResponse.json(
+      { error: "Hanya Super Admin yang berwenang mereset kata sandi akun Super Admin." },
+      { status: 403 }
+    );
   }
 
   const passwordHash = await hashPassword(parsed.data.password);

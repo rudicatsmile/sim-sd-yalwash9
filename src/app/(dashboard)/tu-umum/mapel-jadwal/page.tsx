@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { MapelJadwalManager } from "@/components/tu/MapelJadwalManager";
 
 export default async function TuMapelJadwalPage() {
-  const user = await requirePageRole(["TU_UMUM"]);
+  const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
   const [tahunList, kelasList, mapelList, jadwalList, guruList] = await Promise.all([
     prisma.tahunAjaran.findMany({ orderBy: [{ isAktif: "desc" }, { nama: "desc" }] }),
@@ -42,6 +42,7 @@ export default async function TuMapelJadwalPage() {
         initialMapel={mapelList}
         initialJadwal={jadwalList}
         guruList={guruList}
+        readOnly={user.peran === "SUPER_ADMIN"}
       />
     </DashboardShell>
   );

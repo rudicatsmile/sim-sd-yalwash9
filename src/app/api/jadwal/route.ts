@@ -4,7 +4,7 @@ import { requireApiAuth } from "@/lib/rbac/guard";
 import { isTimeOverlap, jadwalSchema } from "@/lib/validators/fase1";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM", "GURU_KELAS", "GURU_BIDANG"]);
+  const auth = await requireApiAuth(req, ["SUPER_ADMIN", "TU_UMUM", "GURU_KELAS", "GURU_BIDANG"]);
   if ("error" in auth) return auth.error;
 
   const kelasId = req.nextUrl.searchParams.get("kelasId");

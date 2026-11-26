@@ -16,14 +16,14 @@ const notifConfigSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   return NextResponse.json({ data: await getNotifikasiConfig() });
 }
 
 export async function PUT(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const body = await req.json().catch(() => null);

@@ -5,7 +5,7 @@ import { pembayaranCreateSchema } from "@/lib/validators/fase2";
 import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_KEUANGAN"]);
+  const auth = await requireApiAuth(req, ["TU_KEUANGAN", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const siswaId = req.nextUrl.searchParams.get("siswaId");

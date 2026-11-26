@@ -4,29 +4,62 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { OrangTuaDashboard } from "@/components/orang-tua/OrangTuaDashboard";
 
 export default async function OrangTuaPage() {
-  const user = await requirePageRole(["ORANG_TUA"]);
+  const user = await requirePageRole(["ORANG_TUA", "SUPER_ADMIN"]);
 
-  const relasiList = await prisma.relasiWaliSiswa.findMany({
-    where: { userId: user.id },
-    include: {
-      siswa: {
-        include: { kelas: { select: { id: true, nama: true, jenjang: true } } },
+  let anakOptions: Array<{
+    id: string;
+    nis: string;
+    nama: string;
+    kelasNama: string;
+    hubungan: string;
+  }> = [];
+  let firstSiswa: {
+    id: string;
+    nis: string;
+    nisn: string;
+    nama: string;
+    kelasId: string | null;
+    kelas: { id: string; nama: string; jenjang: string } | null;
+  } | null = null;
+
+  if (user.peran === "SUPER_ADMIN") {
+    const allSiswa = await prisma.siswa.findMany({
+      where: { statusAktif: true },
+      include: { kelas: { select: { id: true, nama: true, jenjang: true } } },
+      orderBy: [{ nama: "asc" }],
+    });
+    anakOptions = allSiswa.map((s) => ({
+      id: s.id,
+      nis: s.nis,
+      nama: s.nama,
+      kelasNama: s.kelas?.nama ?? "-",
+      hubungan: "PANTAU_ADMIN",
+    }));
+    firstSiswa = allSiswa[0] ?? null;
+  } else {
+    const relasiList = await prisma.relasiWaliSiswa.findMany({
+      where: { userId: user.id },
+      include: {
+        siswa: {
+          include: { kelas: { select: { id: true, nama: true, jenjang: true } } },
+        },
       },
-    },
-    orderBy: [{ siswa: { nama: "asc" } }],
-  });
+      orderBy: [{ siswa: { nama: "asc" } }],
+    });
 
-  const anakOptions = relasiList.map((r) => ({
-    id: r.siswa.id,
-    nis: r.siswa.nis,
-    nama: r.siswa.nama,
-    kelasNama: r.siswa.kelas?.nama ?? "-",
-    hubungan: r.hubungan,
-  }));
+    anakOptions = relasiList.map((r) => ({
+      id: r.siswa.id,
+      nis: r.siswa.nis,
+      nama: r.siswa.nama,
+      kelasNama: r.siswa.kelas?.nama ?? "-",
+      hubungan: r.hubungan,
+    }));
+    firstSiswa = relasiList[0]?.siswa ?? null;
+  }
 
   let initialData = null;
-  if (relasiList.length > 0) {
-    const siswa = relasiList[0].siswa;
+  if (firstSiswa) {
+    const siswa = firstSiswa;
     const siswaId = siswa.id;
     const todayIso = new Date().toISOString().slice(0, 10);
 

@@ -46,9 +46,11 @@ interface ImportReport {
 export function SiswaManager({
   initialSiswa,
   kelasList,
+  readOnly = false,
 }: {
   initialSiswa: SiswaRow[];
   kelasList: KelasOption[];
+  readOnly?: boolean;
 }) {
   const [siswaList, setSiswaList] = useState<SiswaRow[]>(initialSiswa);
   const [search, setSearch] = useState("");
@@ -146,9 +148,15 @@ export function SiswaManager({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan data master siswa tanpa aksi tambah/impor.
+        </Alert>
+      )}
       {serverError && <Alert variant="error">{serverError}</Alert>}
       {successMsg && <Alert variant="success">{successMsg}</Alert>}
 
+      {!readOnly && (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -289,6 +297,7 @@ export function SiswaManager({
           </CardContent>
         </Card>
       </div>
+      )}
 
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

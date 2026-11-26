@@ -57,7 +57,8 @@ Aplikasi ini menyatukan pencatatan tersebut dalam satu sistem dengan hak akses p
 
 ### 5.1 Persona
 
-- **TU Umum:** mengelola data master siswa, mata pelajaran, jadwal, dan koreksi tabungan.
+- **Super Admin:** administrator aplikasi yang memiliki akses pantau baca-saja ke seluruh fitur operasional (seluruh kelas, mapel, dan siswa) serta pengelola penuh akun pengguna (termasuk Super Admin lain), konfigurasi sistem, dan log audit (`AuditLog`).
+- **TU Umum:** mengelola data master siswa, mata pelajaran, jadwal, akun non-Super Admin, konfigurasi bobot/tahfiz/notifikasi, dan koreksi tabungan.
 - **TU Keuangan:** mencatat dan memvalidasi progres pembayaran SPP dan daftar ulang.
 - **Guru Kelas:** wali kelas yang mencatat absensi, tabungan, tugas, dan jurnal.
 - **Guru Bidang:** guru mata pelajaran yang mengelola tugas, jurnal, dan penilaian.
@@ -66,16 +67,19 @@ Aplikasi ini menyatukan pencatatan tersebut dalam satu sistem dengan hak akses p
 
 ### 5.2 Matriks Hak Akses
 
-| Modul / Data              | TU Umum       | TU Keuangan | Guru Kelas | Guru Bidang | Tim Keagamaan | Orang Tua            |
-| ------------------------- | ------------- | ----------- | ---------- | ----------- | ------------- | -------------------- |
-| Data siswa                | Kelola        | Lihat       | Lihat      | Lihat       | Lihat         | Lihat (anak sendiri) |
-| Mata pelajaran dan jadwal | Kelola        | -           | Lihat      | Lihat       | -             | -                    |
-| Tabungan                  | Edit/validasi | -           | Input      | -           | -             | Lihat (anak sendiri) |
-| Pembayaran                | -             | Kelola      | -          | -           | -             | Lihat (anak sendiri) |
-| Absensi                   | -             | -           | Kelola     | -           | -             | Lihat (anak sendiri) |
-| Tugas dan jurnal          | -             | -           | Kelola     | Kelola      | -             | Lihat (anak sendiri) |
-| Penilaian mapel           | -             | -           | -          | Kelola      | -             | Lihat (anak sendiri) |
-| Setoran dan ujian tahfiz  | -             | -           | -          | -           | Kelola        | Lihat (anak sendiri) |
+| Modul / Data              | Super Admin | TU Umum       | TU Keuangan | Guru Kelas | Guru Bidang | Tim Keagamaan | Orang Tua            |
+| ------------------------- | ----------- | ------------- | ----------- | ---------- | ----------- | ------------- | -------------------- |
+| Data siswa                | Lihat       | Kelola        | Lihat       | Lihat      | Lihat       | Lihat         | Lihat (anak sendiri) |
+| Mata pelajaran dan jadwal | Lihat       | Kelola        | -           | Lihat      | Lihat       | -             | -                    |
+| Tabungan                  | Lihat       | Edit/validasi | -           | Input      | -           | -             | Lihat (anak sendiri) |
+| Pembayaran                | Lihat       | -             | Kelola      | -          | -           | -             | Lihat (anak sendiri) |
+| Absensi                   | Lihat       | -             | -           | Kelola     | -           | -             | Lihat (anak sendiri) |
+| Tugas dan jurnal          | Lihat       | -             | -           | Kelola     | Kelola      | -             | Lihat (anak sendiri) |
+| Penilaian mapel           | Lihat       | -             | -           | -          | Kelola      | -             | Lihat (anak sendiri) |
+| Setoran dan ujian tahfiz  | Lihat       | -             | -           | -          | -           | Kelola        | Lihat (anak sendiri) |
+| Akun, konfigurasi & audit | Kelola      | Kelola*       | -           | -          | -           | -             | -                    |
+
+*\*TU Umum hanya mengelola akun non-Super Admin serta konfigurasi bobot nilai, kriteria tahfiz, dan notifikasi; hanya Super Admin yang mengelola akun Super Admin dan membaca AuditLog.*
 
 ## 6. Asumsi dan Dependensi
 
@@ -97,7 +101,9 @@ Setiap kebutuhan diberi ID (FR) dan kriteria penerimaan (AC) ringkas. Prioritas:
 
 **FR-AUTH-03 (P0) Relasi wali-siswa.** Akun Orang Tua terhubung ke satu atau lebih siswa. AC: Orang Tua hanya melihat data siswa yang terhubung; akun tanpa relasi valid tidak dapat melihat data.
 
-**FR-AUTH-04 (P1) Manajemen akun.** Admin TU membuat, menonaktifkan, dan mereset kata sandi akun. AC: akun nonaktif tidak dapat login.
+**FR-AUTH-04 (P1) Manajemen akun.** Admin TU dan Super Admin membuat, menonaktifkan, dan mereset kata sandi akun. AC: akun nonaktif tidak dapat login; TU Umum tidak dapat membuat atau mengubah akun Super Admin.
+
+**FR-AUTH-05 (P1) Super Admin & Pemantauan Lintas Modul.** Super Admin dapat mengakses seluruh modul operasional dalam mode baca-saja serta mengelola akun Super Admin, konfigurasi sistem, dan log audit (`AuditLog`). AC: seluruh endpoint baca semua modul dan `/api/admin/audit-log` dapat diakses Super Admin; endpoint mutasi operasional tetap menolak Super Admin (`403`); peran lain ditolak pada `/super-admin` dan `/api/admin/audit-log`.
 
 ### 7.2 Modul Administrasi TU
 

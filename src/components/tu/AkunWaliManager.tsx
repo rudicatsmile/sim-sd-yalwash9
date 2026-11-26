@@ -42,10 +42,12 @@ export function AkunWaliManager({
   initialUsers,
   initialRelasi,
   siswaList,
+  currentUserRole,
 }: {
   initialUsers: UserRow[];
   initialRelasi: RelasiRow[];
   siswaList: SiswaOption[];
+  currentUserRole: string;
 }) {
   const [users, setUsers] = useState(initialUsers);
   const [relasiList, setRelasiList] = useState(initialRelasi);
@@ -191,7 +193,9 @@ export function AkunWaliManager({
                 <div className="space-y-1">
                   <Label>Peran *</Label>
                   <SelectField {...register("peran")}>
-                    {PERAN_VALUES.map((p) => (
+                    {PERAN_VALUES.filter(
+                      (p) => currentUserRole === "SUPER_ADMIN" || p !== "SUPER_ADMIN"
+                    ).map((p) => (
                       <option key={p} value={p}>
                         {p}
                       </option>
@@ -332,12 +336,18 @@ export function AkunWaliManager({
                       </Badge>
                     </td>
                     <td className="py-2.5 flex flex-wrap gap-2">
-                      <Button variant="outline" size="sm" onClick={() => toggleStatus(u)}>
-                        {u.statusAktif ? "Nonaktifkan" : "Aktifkan"}
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => handleResetPassword(u)}>
-                        Reset Sandi
-                      </Button>
+                      {currentUserRole !== "SUPER_ADMIN" && u.peran === "SUPER_ADMIN" ? (
+                        <span className="text-xs text-slate-400">Khusus Super Admin</span>
+                      ) : (
+                        <>
+                          <Button variant="outline" size="sm" onClick={() => toggleStatus(u)}>
+                            {u.statusAktif ? "Nonaktifkan" : "Aktifkan"}
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleResetPassword(u)}>
+                            Reset Sandi
+                          </Button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))}

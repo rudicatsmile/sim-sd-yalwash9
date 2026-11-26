@@ -8,7 +8,7 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
@@ -36,6 +36,17 @@ export async function PATCH(
 
   if (!existing) {
     return NextResponse.json({ error: "Akun tidak ditemukan." }, { status: 404 });
+  }
+
+  // Pencegahan eskalasi hak akses: TU Umum tidak boleh menyentuh akun SUPER_ADMIN atau mengangkat peran menjadi SUPER_ADMIN
+  if (
+    auth.user.peran === "TU_UMUM" &&
+    (existing.peran === "SUPER_ADMIN" || parsed.data.peran === "SUPER_ADMIN")
+  ) {
+    return NextResponse.json(
+      { error: "Hanya Super Admin yang berwenang mengelola akun Super Admin." },
+      { status: 403 }
+    );
   }
 
   if (id === auth.user.id && parsed.data.statusAktif === false) {

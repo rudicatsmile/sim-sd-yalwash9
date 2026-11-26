@@ -3,40 +3,88 @@ import { prisma } from "@/lib/db/prisma";
 import { checkParentStudentRelation, requireApiAuth } from "@/lib/rbac/guard";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["ORANG_TUA"]);
+  const auth = await requireApiAuth(req, ["ORANG_TUA", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   let siswaId = req.nextUrl.searchParams.get("siswaId");
-  const relasiList = await prisma.relasiWaliSiswa.findMany({
-    where: { userId: auth.user.id },
-    include: {
-      siswa: {
-        include: { kelas: { select: { id: true, nama: true, jenjang: true } } },
-      },
-    },
-    orderBy: [{ siswa: { nama: "asc" } }],
-  });
 
-  if (relasiList.length === 0) {
-    return NextResponse.json(
-      { error: "Akun Anda belum terhubung dengan data siswa mana pun." },
-      { status: 403 }
-    );
-  }
+  let anakList: Array<{
+    id: string;
+    nis: string;
+    nama: string;
+    kelasNama: string;
+    hubungan: string;
+  }> = [];
 
-  if (!siswaId) {
-    siswaId = relasiList[0].siswaId;
+  let siswa: {
+    id: string;
+    nis: string;
+    nisn: string;
+    nama: string;
+    kelasId: string | null;
+    kelas: { id: string; nama: string; jenjang: string } | null;
+  } | null = null;
+
+  if (auth.user.peran === "SUPER_ADMIN") {
+    const allSiswa = await prisma.siswa.findMany({
+      where: { statusAktif: true },
+      include: { kelas: { select: { id: true, nama: true, jenjang: true } } },
+      orderBy: [{ nama: "asc" }],
+    });
+    if (allSiswa.length === 0) {
+      return NextResponse.json({ error: "Belum ada data siswa." }, { status: 404 });
+    }
+    anakList = allSiswa.map((s) => ({
+      id: s.id,
+      nis: s.nis,
+      nama: s.nama,
+      kelasNama: s.kelas?.nama ?? "-",
+      hubungan: "PANTAU_ADMIN",
+    }));
+    siswa = siswaId ? allSiswa.find((s) => s.id === siswaId) ?? null : allSiswa[0];
+    if (!siswa) {
+      return NextResponse.json({ error: "Siswa tidak ditemukan." }, { status: 404 });
+    }
+    siswaId = siswa.id;
   } else {
-    const allowed = await checkParentStudentRelation(auth.user.id, siswaId);
-    if (!allowed) {
+    const relasiList = await prisma.relasiWaliSiswa.findMany({
+      where: { userId: auth.user.id },
+      include: {
+        siswa: {
+          include: { kelas: { select: { id: true, nama: true, jenjang: true } } },
+        },
+      },
+      orderBy: [{ siswa: { nama: "asc" } }],
+    });
+
+    if (relasiList.length === 0) {
       return NextResponse.json(
-        { error: "Anda tidak berhak melihat data siswa tersebut." },
+        { error: "Akun Anda belum terhubung dengan data siswa mana pun." },
         { status: 403 }
       );
     }
-  }
 
-  const siswa = relasiList.find((r) => r.siswaId === siswaId)!.siswa;
+    if (!siswaId) {
+      siswaId = relasiList[0].siswaId;
+    } else {
+      const allowed = await checkParentStudentRelation(auth.user.id, siswaId);
+      if (!allowed) {
+        return NextResponse.json(
+          { error: "Anda tidak berhak melihat data siswa tersebut." },
+          { status: 403 }
+        );
+      }
+    }
+
+    anakList = relasiList.map((r) => ({
+      id: r.siswa.id,
+      nis: r.siswa.nis,
+      nama: r.siswa.nama,
+      kelasNama: r.siswa.kelas?.nama ?? "-",
+      hubungan: r.hubungan,
+    }));
+    siswa = relasiList.find((r) => r.siswaId === siswaId)!.siswa;
+  }
   const todayDate = new Date(new Date().toISOString().slice(0, 10));
 
   const [
@@ -120,13 +168,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     data: {
-      anakList: relasiList.map((r) => ({
-        id: r.siswa.id,
-        nis: r.siswa.nis,
-        nama: r.siswa.nama,
-        kelasNama: r.siswa.kelas?.nama ?? "-",
-        hubungan: r.hubungan,
-      })),
+      anakList,
       siswa: {
         id: siswa.id,
         nis: siswa.nis,

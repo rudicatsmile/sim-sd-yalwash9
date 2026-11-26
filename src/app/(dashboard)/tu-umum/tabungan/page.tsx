@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { TabunganTuManager } from "@/components/tu/TabunganTuManager";
 
 export default async function TuUmumTabunganPage() {
-  const user = await requirePageRole(["TU_UMUM"]);
+  const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
   const [records, audits] = await Promise.all([
     prisma.tabungan.findMany({
@@ -51,6 +51,7 @@ export default async function TuUmumTabunganPage() {
           waktu: a.waktu.toISOString(),
           user: a.user,
         }))}
+        readOnly={user.peran === "SUPER_ADMIN"}
       />
     </DashboardShell>
   );

@@ -80,6 +80,7 @@ export function KeagamaanManager({
   initialUjianSaliha,
   initialPembelajaran,
   initialUjianTakhossus,
+  readOnly = false,
 }: {
   siswaList: SiswaOpt[];
   suratList: SuratOpt[];
@@ -89,6 +90,7 @@ export function KeagamaanManager({
   initialUjianSaliha: UjianSalihaRow[];
   initialPembelajaran: PembelajaranTakhossusRow[];
   initialUjianTakhossus: UjianTakhossusRow[];
+  readOnly?: boolean;
 }) {
   const [program, setProgram] = useState<"SALIHA" | "TAKHOSSUS">("SALIHA");
   const [mode, setMode] = useState<"INPUT_1" | "UJIAN">("INPUT_1");
@@ -287,6 +289,11 @@ export function KeagamaanManager({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan data setoran dan ujian keagamaan.
+        </Alert>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {success && <Alert variant="success">{success}</Alert>}
 
@@ -335,6 +342,7 @@ export function KeagamaanManager({
 
       {program === "SALIHA" && mode === "INPUT_1" && (
         <div className="space-y-6">
+          {!readOnly && (
           <Card>
             <CardHeader>
               <CardTitle>Input Setoran Saliha (FR-KG-02)</CardTitle>
@@ -421,6 +429,7 @@ export function KeagamaanManager({
               </form>
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -460,6 +469,7 @@ export function KeagamaanManager({
 
       {program === "SALIHA" && mode === "UJIAN" && (
         <div className="space-y-6">
+          {!readOnly && (
           <Card>
             <CardHeader>
               <CardTitle>Ujian Tahfiz Saliha (FR-KG-03)</CardTitle>
@@ -510,6 +520,7 @@ export function KeagamaanManager({
               </form>
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -549,6 +560,7 @@ export function KeagamaanManager({
 
       {program === "TAKHOSSUS" && mode === "INPUT_1" && (
         <div className="space-y-6">
+          {!readOnly && (
           <Card>
             <CardHeader>
               <CardTitle>Nilai Pembelajaran Takhossus (FR-KG-04)</CardTitle>
@@ -587,6 +599,7 @@ export function KeagamaanManager({
               </form>
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -622,6 +635,7 @@ export function KeagamaanManager({
 
       {program === "TAKHOSSUS" && mode === "UJIAN" && (
         <div className="space-y-6">
+          {!readOnly && (
           <Card>
             <CardHeader>
               <CardTitle>Ujian Takhossus (FR-KG-05)</CardTitle>
@@ -660,6 +674,7 @@ export function KeagamaanManager({
               </form>
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader>

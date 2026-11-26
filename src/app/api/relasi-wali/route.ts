@@ -5,7 +5,7 @@ import { relasiWaliSchema } from "@/lib/validators/fase1";
 import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["SUPER_ADMIN", "TU_UMUM"]);
   if ("error" in auth) return auth.error;
 
   const list = await prisma.relasiWaliSiswa.findMany({

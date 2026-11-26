@@ -58,6 +58,7 @@ npm run db:seed
 
 | Peran | Username | Dashboard |
 | :--- | :--- | :--- |
+| **Super Admin** | `super_admin` | `/super-admin` |
 | **TU Umum** | `tu_umum` | `/tu-umum` |
 | **TU Keuangan** | `tu_keuangan` | `/tu-keuangan` |
 | **Guru Kelas (Wali 7A)** | `guru_kelas_7a` | `/guru-kelas` |
@@ -102,7 +103,8 @@ npm run test:e2e     # Playwright E2E (Desktop Chrome & Mobile Pixel 5; pastikan
 | **FR-AUTH-01** | P0 | Selesai | `src/app/api/auth/login/route.ts`, `src/lib/auth/session.ts`, `src/lib/auth/password.ts`, `src/lib/auth/rate-limit.ts`, `src/components/forms/LoginForm.tsx` | `tests/unit/fase1-validators.test.ts`, `tests/integration/fase1-rbac-and-api.test.ts`, `tests/e2e/fase1-auth-tu.spec.ts` |
 | **FR-AUTH-02** | P0 | Selesai | `src/middleware.ts`, `src/lib/rbac/guard.ts`, `src/lib/auth/csrf.ts` | `tests/integration/fase1-rbac-and-api.test.ts`, `tests/integration/fase6-uat-security.test.ts`, `tests/e2e/fase1-auth-tu.spec.ts` |
 | **FR-AUTH-03** | P0 | Selesai | `src/app/api/relasi-wali/route.ts`, `src/app/api/siswa/[id]/route.ts`, `src/components/tu/AkunWaliManager.tsx` | `tests/integration/fase1-rbac-and-api.test.ts`, `tests/integration/fase5-ortu-wa.test.ts` |
-| **FR-AUTH-04** | P1 | Selesai | `src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`, `src/app/api/admin/users/[id]/reset-password/route.ts` | `tests/integration/fase1-rbac-and-api.test.ts` |
+| **FR-AUTH-04** | P1 | Selesai | `src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`, `src/app/api/admin/users/[id]/reset-password/route.ts` | `tests/integration/fase1-rbac-and-api.test.ts`, `tests/integration/fase7-super-admin.test.ts` |
+| **FR-AUTH-05** | P1 | Selesai | `src/app/(dashboard)/super-admin/page.tsx`, `src/app/(dashboard)/super-admin/audit-log/page.tsx`, `src/app/api/admin/audit-log/route.ts`, `src/middleware.ts`, `src/lib/rbac/guard.ts` | `tests/integration/fase7-super-admin.test.ts`, `tests/e2e/fase7-super-admin.spec.ts` |
 | **FR-TU-01** | P0 | Selesai | `src/app/api/siswa/route.ts`, `src/app/api/siswa/[id]/route.ts`, `src/components/tu/SiswaManager.tsx` | `tests/unit/fase1-validators.test.ts`, `tests/integration/fase1-rbac-and-api.test.ts`, `tests/e2e/fase1-auth-tu.spec.ts` |
 | **FR-TU-02** | P0 | Selesai | `src/app/api/mapel/route.ts`, `src/app/api/jadwal/route.ts`, `src/components/tu/MapelJadwalManager.tsx` | `tests/unit/fase1-validators.test.ts`, `tests/integration/fase1-rbac-and-api.test.ts` |
 | **FR-TU-03** | P0 | Selesai | `src/app/api/tabungan/[id]/route.ts`, `src/lib/audit/audit.ts`, `src/components/tu/TabunganTuManager.tsx` | `tests/integration/fase2-operasional.test.ts` |

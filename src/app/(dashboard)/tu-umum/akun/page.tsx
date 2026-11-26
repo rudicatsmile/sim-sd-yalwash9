@@ -4,7 +4,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { AkunWaliManager } from "@/components/tu/AkunWaliManager";
 
 export default async function TuAkunPage() {
-  const user = await requirePageRole(["TU_UMUM"]);
+  const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
   const [users, relasi, siswaList] = await Promise.all([
     prisma.user.findMany({
@@ -51,6 +51,7 @@ export default async function TuAkunPage() {
         initialUsers={users}
         initialRelasi={relasi}
         siswaList={siswaList}
+        currentUserRole={user.peran}
       />
     </DashboardShell>
   );

@@ -5,7 +5,7 @@ import { PembayaranManager } from "@/components/tu/PembayaranManager";
 import { Alert } from "@/components/ui/alert";
 
 export default async function TuKeuanganPage() {
-  const user = await requirePageRole(["TU_KEUANGAN"]);
+  const user = await requirePageRole(["TU_KEUANGAN", "SUPER_ADMIN"]);
 
   const [tahunAktif, siswaList, pembayaranList] = await Promise.all([
     prisma.tahunAjaran.findFirst({ where: { isAktif: true } }),
@@ -54,6 +54,7 @@ export default async function TuKeuanganPage() {
             siswa: p.siswa,
             tervalidasiOleh: p.tervalidasiOleh,
           }))}
+          readOnly={user.peran === "SUPER_ADMIN"}
         />
       )}
     </DashboardShell>

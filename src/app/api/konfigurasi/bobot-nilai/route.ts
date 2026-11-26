@@ -6,7 +6,7 @@ import { recalculateUnlockedByFilter } from "@/lib/calculators/nilai";
 import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM", "GURU_BIDANG", "GURU_KELAS"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "GURU_BIDANG", "GURU_KELAS", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const list = await prisma.bobotNilaiConfig.findMany({
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const body = await req.json().catch(() => null);

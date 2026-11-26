@@ -53,12 +53,14 @@ export function MapelJadwalManager({
   initialMapel,
   initialJadwal,
   guruList,
+  readOnly = false,
 }: {
   initialTahun: TahunAjaranItem[];
   initialKelas: KelasItem[];
   initialMapel: MapelItem[];
   initialJadwal: JadwalItem[];
   guruList: GuruOption[];
+  readOnly?: boolean;
 }) {
   const [tahunList, setTahunList] = useState(initialTahun);
   const [kelasList, setKelasList] = useState(initialKelas);
@@ -197,9 +199,16 @@ export function MapelJadwalManager({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan daftar kelas, mapel, dan jadwal.
+        </Alert>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {success && <Alert variant="success">{success}</Alert>}
 
+      {!readOnly && (
+      <>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -357,6 +366,8 @@ export function MapelJadwalManager({
           </form>
         </CardContent>
       </Card>
+      </>
+      )}
 
       <Card>
         <CardHeader>
@@ -394,14 +405,18 @@ export function MapelJadwalManager({
                       <td className="py-2.5 pr-4">{j.mapel.nama}</td>
                       <td className="py-2.5 pr-4 text-slate-600">{j.guru.nama}</td>
                       <td className="py-2.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-red-600 hover:text-red-700"
-                          onClick={() => handleDeleteJadwal(j.id)}
-                        >
-                          Hapus
-                        </Button>
+                        {!readOnly ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => handleDeleteJadwal(j.id)}
+                          >
+                            Hapus
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-slate-400">Baca-saja</span>
+                        )}
                       </td>
                     </tr>
                   ))

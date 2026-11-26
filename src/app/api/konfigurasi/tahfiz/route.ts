@@ -10,7 +10,7 @@ import {
 import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TIM_KEAGAMAAN", "TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TIM_KEAGAMAAN", "TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const [saliha, takhossus] = await Promise.all([
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const body = await req.json().catch(() => null);

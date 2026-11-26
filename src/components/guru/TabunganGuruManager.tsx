@@ -35,10 +35,12 @@ export function TabunganGuruManager({
   siswaList,
   initialRecords,
   todayStr,
+  readOnly = false,
 }: {
   siswaList: SiswaOpt[];
   initialRecords: TabunganRow[];
   todayStr: string;
+  readOnly?: boolean;
 }) {
   const [records, setRecords] = useState(initialRecords);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -98,9 +100,15 @@ export function TabunganGuruManager({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <Alert variant="info">
+          Mode Pantau Super Admin (Baca-Saja): menampilkan riwayat tabungan seluruh siswa.
+        </Alert>
+      )}
       {serverError && <Alert variant="error">{serverError}</Alert>}
       {success && <Alert variant="success">{success}</Alert>}
 
+      {!readOnly && (
       <Card>
         <CardHeader>
           <CardTitle>Input Setoran Tabungan Siswa (FR-GK-03)</CardTitle>
@@ -144,6 +152,7 @@ export function TabunganGuruManager({
           </form>
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardHeader>

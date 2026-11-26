@@ -4,7 +4,7 @@ import { requireApiAuth } from "@/lib/rbac/guard";
 import { verifyTeacherClassSubjectScope } from "@/lib/rbac/teacher-scope";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["GURU_BIDANG", "GURU_KELAS", "TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["GURU_BIDANG", "GURU_KELAS", "TU_UMUM", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const kelasId = req.nextUrl.searchParams.get("kelasId");

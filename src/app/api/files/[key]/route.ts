@@ -28,7 +28,7 @@ export async function GET(
 
   const { user } = auth;
   let allowed = false;
-  if (user.peran === "TU_UMUM") {
+  if (user.peran === "TU_UMUM" || user.peran === "SUPER_ADMIN") {
     allowed = true;
   } else if (user.peran === "GURU_KELAS" && tugas.kelas.waliKelasId === user.id) {
     allowed = true;
