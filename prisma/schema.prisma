@@ -74,6 +74,13 @@ enum StatusKelulusan {
   TIDAK_LULUS
 }
 
+enum StatusNotifikasi {
+  MENUNGGU
+  TERKIRIM
+  GAGAL
+  DIABAIKAN_TANPA_IZIN
+}
+
 model User {
   id           String    @id @default(cuid())
   username     String    @unique @db.VarChar(64)
@@ -87,28 +94,30 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  kelasWali            Kelas[]                      @relation("WaliKelas")
-  relasiWali           RelasiWaliSiswa[]
-  jadwalMengajar       JadwalMapel[]                @relation("GuruJadwal")
-  auditLogs            AuditLog[]
-  absensiDicatat       Absensi[]                    @relation("AbsensiDicatat")
-  absensiDiubah        Absensi[]                    @relation("AbsensiDiubah")
-  tabunganDicatat      Tabungan[]                   @relation("TabunganDicatat")
-  tabunganDivalidasi   Tabungan[]                   @relation("TabunganDivalidasi")
-  pembayaranDicatat    Pembayaran[]                 @relation("PembayaranDicatat")
-  pembayaranDivalidasi Pembayaran[]                 @relation("PembayaranDivalidasi")
-  tugasDibuat          Tugas[]                      @relation("TugasPembuat")
-  jurnalDibuat         Jurnal[]                     @relation("JurnalPembuat")
-  bobotDiubah          BobotNilaiConfig[]           @relation("BobotUpdatedBy")
-  formatifDiinput      NilaiFormatif[]              @relation("FormatifGuru")
-  sumatifDiinput       NilaiSumatifHarian[]         @relation("SumatifGuru")
-  stsDiinput           NilaiSTS[]                   @relation("StsGuru")
-  sasDiinput           NilaiSAS[]                   @relation("SasGuru")
-  kriteriaTahfizDiubah KriteriaTahfizConfig[]       @relation("TahfizConfigUpdatedBy")
-  setoranSaliha        SetoranSaliha[]              @relation("MusyrifSetoran")
-  ujianSaliha          UjianTahfizSaliha[]          @relation("PengujiSaliha")
+  kelasWali             Kelas[]                      @relation("WaliKelas")
+  relasiWali            RelasiWaliSiswa[]
+  jadwalMengajar        JadwalMapel[]                @relation("GuruJadwal")
+  auditLogs             AuditLog[]
+  absensiDicatat        Absensi[]                    @relation("AbsensiDicatat")
+  absensiDiubah         Absensi[]                    @relation("AbsensiDiubah")
+  tabunganDicatat       Tabungan[]                   @relation("TabunganDicatat")
+  tabunganDivalidasi    Tabungan[]                   @relation("TabunganDivalidasi")
+  pembayaranDicatat     Pembayaran[]                 @relation("PembayaranDicatat")
+  pembayaranDivalidasi  Pembayaran[]                 @relation("PembayaranDivalidasi")
+  tugasDibuat           Tugas[]                      @relation("TugasPembuat")
+  jurnalDibuat          Jurnal[]                     @relation("JurnalPembuat")
+  bobotDiubah           BobotNilaiConfig[]           @relation("BobotUpdatedBy")
+  formatifDiinput       NilaiFormatif[]              @relation("FormatifGuru")
+  sumatifDiinput        NilaiSumatifHarian[]         @relation("SumatifGuru")
+  stsDiinput            NilaiSTS[]                   @relation("StsGuru")
+  sasDiinput            NilaiSAS[]                   @relation("SasGuru")
+  kriteriaTahfizDiubah  KriteriaTahfizConfig[]       @relation("TahfizConfigUpdatedBy")
+  setoranSaliha         SetoranSaliha[]              @relation("MusyrifSetoran")
+  ujianSaliha           UjianTahfizSaliha[]          @relation("PengujiSaliha")
   pembelajaranTakhossus NilaiPembelajaranTakhossus[] @relation("PengajarTakhossus")
-  ujianTakhossus       UjianTakhossus[]             @relation("PengujiTakhossus")
+  ujianTakhossus        UjianTakhossus[]             @relation("PengujiTakhossus")
+  notifikasiDiterima    Notifikasi[]                 @relation("NotifikasiPenerima")
+  notifikasiConfigUbah  NotifikasiConfig[]           @relation("NotifConfigUpdatedBy")
 
   @@index([peran, statusAktif])
 }
@@ -130,15 +139,15 @@ model TahunAjaran {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  kelas        Kelas[]
-  jadwalMapel  JadwalMapel[]
-  pembayaran   Pembayaran[]
-  bobotConfigs BobotNilaiConfig[]
+  kelas         Kelas[]
+  jadwalMapel   JadwalMapel[]
+  pembayaran    Pembayaran[]
+  bobotConfigs  BobotNilaiConfig[]
   nilaiFormatif NilaiFormatif[]
-  nilaiSumatif NilaiSumatifHarian[]
-  nilaiSTS     NilaiSTS[]
-  nilaiSAS     NilaiSAS[]
-  nilaiMapel   NilaiMapel[]
+  nilaiSumatif  NilaiSumatifHarian[]
+  nilaiSTS      NilaiSTS[]
+  nilaiSAS      NilaiSAS[]
+  nilaiMapel    NilaiMapel[]
 
   @@unique([nama, semester])
 }
@@ -194,6 +203,7 @@ model Siswa {
   ujianSaliha           UjianTahfizSaliha[]
   pembelajaranTakhossus NilaiPembelajaranTakhossus[]
   ujianTakhossus        UjianTakhossus[]
+  notifikasi            Notifikasi[]
 
   @@index([kelasId])
   @@index([nama])
@@ -337,9 +347,10 @@ model Tugas {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  mapel   MataPelajaran @relation(fields: [mapelId], references: [id], onDelete: Restrict)
-  kelas   Kelas         @relation(fields: [kelasId], references: [id], onDelete: Restrict)
-  pembuat User          @relation("TugasPembuat", fields: [pembuatId], references: [id], onDelete: Restrict)
+  mapel      MataPelajaran @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+  kelas      Kelas         @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  pembuat    User          @relation("TugasPembuat", fields: [pembuatId], references: [id], onDelete: Restrict)
+  notifikasi Notifikasi[]
 
   @@index([kelasId, tenggat])
   @@index([pembuatId])
@@ -583,6 +594,46 @@ model UjianTakhossus {
   penguji User  @relation("PengujiTakhossus", fields: [pengujiId], references: [id], onDelete: Restrict)
 
   @@index([siswaId, tanggal])
+}
+
+model NotifikasiConfig {
+  id                String   @id @default(cuid())
+  triggerTugasBuat  Boolean  @default(true)
+  triggerTugasUbah  Boolean  @default(true)
+  triggerAbsensi    Boolean  @default(false)
+  triggerPembayaran Boolean  @default(false)
+  triggerJurnal     Boolean  @default(false)
+  waTemplateName    String   @default("info_tugas_siswa") @db.VarChar(120)
+  maxRetries        Int      @default(3)
+  updatedById       String?
+  updatedAt         DateTime @updatedAt
+
+  updatedBy User? @relation("NotifConfigUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+model Notifikasi {
+  id                  String           @id @default(cuid())
+  tipe                String           @db.VarChar(32)
+  tugasId             String?
+  siswaId             String?
+  penerimaUserId      String?
+  nomorTujuan         String           @db.VarChar(32)
+  persetujuanSnapshot Boolean          @default(false)
+  payloadJson         Json
+  messageId           String?          @db.VarChar(128)
+  status              StatusNotifikasi @default(MENUNGGU)
+  jumlahPercobaan     Int              @default(0)
+  lastError           String?          @db.Text
+  dikirimPada         DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  tugas        Tugas? @relation(fields: [tugasId], references: [id], onDelete: SetNull)
+  siswa        Siswa? @relation(fields: [siswaId], references: [id], onDelete: SetNull)
+  penerimaUser User?  @relation("NotifikasiPenerima", fields: [penerimaUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([tugasId])
 }
 
 model AuditLog {

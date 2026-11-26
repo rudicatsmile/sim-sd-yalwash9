@@ -530,6 +530,75 @@ async function main() {
   }
 
   console.log("Seed Fase 4 selesai (114 surat & kriteria tahfiz).");
+
+  // Seed Fase 5: NotifikasiConfig, contoh pembayaran belum tervalidasi, dan contoh log notifikasi
+  const existingNotifCfg = await prisma.notifikasiConfig.findFirst();
+  if (!existingNotifCfg) {
+    await prisma.notifikasiConfig.create({
+      data: {
+        triggerTugasBuat: true,
+        triggerTugasUbah: true,
+        triggerAbsensi: false,
+        triggerPembayaran: false,
+        triggerJurnal: false,
+        waTemplateName: "info_tugas_siswa",
+        maxRetries: 3,
+        updatedById: tuUmum.id,
+      },
+    });
+  }
+
+  if (tuKeuangan) {
+    const existingPendingBayar = await prisma.pembayaran.findFirst({
+      where: { siswaId: siswaAhmad.id, periode: "Agustus 2026" },
+    });
+    if (!existingPendingBayar) {
+      await prisma.pembayaran.create({
+        data: {
+          siswaId: siswaAhmad.id,
+          tahunAjaranId: tahunAktif.id,
+          jenis: "SPP",
+          periode: "Agustus 2026",
+          nominal: 350000,
+          nominalTerbayar: 350000,
+          status: "LUNAS",
+          catatan: "Menunggu validasi TU Keuangan (belum tampil ke Orang Tua)",
+          dicatatOlehId: tuKeuangan.id,
+        },
+      });
+    }
+  }
+
+  const seededTugas = await prisma.tugas.findFirst({
+    where: { kelasId: kelas7A.id, mapelId: mapelMtk.id },
+  });
+  if (seededTugas) {
+    const existingNotif = await prisma.notifikasi.findFirst({
+      where: { tugasId: seededTugas.id, penerimaUserId: ortuAhmad.id },
+    });
+    if (!existingNotif) {
+      await prisma.notifikasi.create({
+        data: {
+          tipe: "TUGAS",
+          tugasId: seededTugas.id,
+          siswaId: siswaAhmad.id,
+          penerimaUserId: ortuAhmad.id,
+          nomorTujuan: "6281200000006",
+          persetujuanSnapshot: true,
+          payloadJson: {
+            templateName: "info_tugas_siswa",
+            parameters: ["Ahmad Fauzan", "Matematika", seededTugas.judul],
+          },
+          messageId: "wamid.mock_seed_001",
+          status: "TERKIRIM",
+          jumlahPercobaan: 1,
+          dikirimPada: new Date(),
+        },
+      });
+    }
+  }
+
+  console.log("Seed Fase 5 selesai.");
 }
 
 main()
