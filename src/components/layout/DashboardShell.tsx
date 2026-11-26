@@ -31,16 +31,21 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
     { href: "/tu-umum", label: "Ringkasan TU", icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: "/tu-umum/siswa", label: "Data Siswa & Impor", icon: <GraduationCap className="h-4 w-4" /> },
     { href: "/tu-umum/mapel-jadwal", label: "Kelas, Mapel & Jadwal", icon: <CalendarClock className="h-4 w-4" /> },
+    { href: "/tu-umum/tabungan", label: "Edit & Validasi Tabungan", icon: <Wallet className="h-4 w-4" /> },
     { href: "/tu-umum/akun", label: "Akun & Relasi Wali", icon: <Users className="h-4 w-4" /> },
   ],
   TU_KEUANGAN: [
-    { href: "/tu-keuangan", label: "Dashboard Keuangan", icon: <Wallet className="h-4 w-4" /> },
+    { href: "/tu-keuangan", label: "Progres Pembayaran", icon: <Wallet className="h-4 w-4" /> },
   ],
   GURU_KELAS: [
-    { href: "/guru-kelas", label: "Dashboard Guru Kelas", icon: <School className="h-4 w-4" /> },
+    { href: "/guru-kelas", label: "Dashboard Kelas", icon: <School className="h-4 w-4" /> },
+    { href: "/guru-kelas/absensi", label: "Absensi Harian", icon: <Users className="h-4 w-4" /> },
+    { href: "/guru-kelas/tabungan", label: "Tabungan Siswa", icon: <Wallet className="h-4 w-4" /> },
+    { href: "/guru-kelas/tugas-jurnal", label: "Tugas & Jurnal", icon: <BookOpen className="h-4 w-4" /> },
   ],
   GURU_BIDANG: [
-    { href: "/guru-bidang", label: "Dashboard Guru Bidang", icon: <BookOpen className="h-4 w-4" /> },
+    { href: "/guru-bidang", label: "Dashboard Mapel", icon: <BookOpen className="h-4 w-4" /> },
+    { href: "/guru-bidang/tugas-jurnal", label: "Tugas & Jurnal", icon: <CalendarClock className="h-4 w-4" /> },
   ],
   TIM_KEAGAMAAN: [
     { href: "/keagamaan", label: "Program Keagamaan", icon: <BookOpen className="h-4 w-4" /> },

@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { requirePageRole } from "@/lib/rbac/guard";
 import { prisma } from "@/lib/db/prisma";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 export default async function GuruBidangPage() {
   const user = await requirePageRole(["GURU_BIDANG"]);
@@ -13,7 +15,18 @@ export default async function GuruBidangPage() {
 
   return (
     <DashboardShell user={user}>
-      <h1 className="text-2xl font-bold text-slate-900">Dashboard Guru Bidang</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Dashboard Guru Bidang</h1>
+          <p className="text-sm text-slate-600">
+            Mapel dan kelas yang ditugaskan kepada Anda (FR-GB-01).
+          </p>
+        </div>
+        <Button asChild>
+          <Link href="/guru-bidang/tugas-jurnal">Kelola Tugas & Jurnal</Link>
+        </Button>
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle>Jadwal & Mapel yang Diampu</CardTitle>
@@ -28,7 +41,7 @@ export default async function GuruBidangPage() {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm"
               >
                 <span className="font-semibold text-slate-900">
-                  {j.mapel.nama} - Kelas {j.kelas.nama}
+                  {j.mapel.nama} — Kelas {j.kelas.nama}
                 </span>
                 <span className="text-slate-600">
                   {j.hari}, {j.jamMulai} - {j.jamSelesai}
@@ -36,9 +49,6 @@ export default async function GuruBidangPage() {
               </div>
             ))
           )}
-          <p className="text-xs text-slate-500 pt-2">
-            Modul tugas/jurnal guru bidang aktif di Fase 2 dan penilaian di Fase 3.
-          </p>
         </CardContent>
       </Card>
     </DashboardShell>
