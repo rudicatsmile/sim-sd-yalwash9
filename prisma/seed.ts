@@ -1,0 +1,249 @@
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+
+const prisma = new PrismaClient();
+
+async function main() {
+  const defaultPasswordHash = await bcrypt.hash("Password123!", 12);
+
+  const tuUmum = await prisma.user.upsert({
+    where: { username: "tu_umum" },
+    update: {},
+    create: {
+      username: "tu_umum",
+      nama: "Siti Aminah (TU Umum)",
+      kontak: "081200000001",
+      passwordHash: defaultPasswordHash,
+      peran: "TU_UMUM",
+      statusAktif: true,
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { username: "tu_keuangan" },
+    update: {},
+    create: {
+      username: "tu_keuangan",
+      nama: "Rahmat Hidayat (TU Keuangan)",
+      kontak: "081200000002",
+      passwordHash: defaultPasswordHash,
+      peran: "TU_KEUANGAN",
+      statusAktif: true,
+    },
+  });
+
+  const guruKelas = await prisma.user.upsert({
+    where: { username: "guru_kelas_7a" },
+    update: {},
+    create: {
+      username: "guru_kelas_7a",
+      nama: "Ustadzah Nurul (Wali 7A)",
+      kontak: "081200000003",
+      passwordHash: defaultPasswordHash,
+      peran: "GURU_KELAS",
+      statusAktif: true,
+    },
+  });
+
+  const guruBidang = await prisma.user.upsert({
+    where: { username: "guru_bidang_mtk" },
+    update: {},
+    create: {
+      username: "guru_bidang_mtk",
+      nama: "Bapak Hendra (Guru MTK)",
+      kontak: "081200000004",
+      passwordHash: defaultPasswordHash,
+      peran: "GURU_BIDANG",
+      statusAktif: true,
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { username: "tim_keagamaan" },
+    update: {},
+    create: {
+      username: "tim_keagamaan",
+      nama: "Ustadz Farhan (Tim Keagamaan)",
+      kontak: "081200000005",
+      passwordHash: defaultPasswordHash,
+      peran: "TIM_KEAGAMAAN",
+      statusAktif: true,
+    },
+  });
+
+  const ortuAhmad = await prisma.user.upsert({
+    where: { username: "ortu_ahmad" },
+    update: {},
+    create: {
+      username: "ortu_ahmad",
+      nama: "Bapak Abdullah (Wali Ahmad)",
+      kontak: "6281200000006",
+      passwordHash: defaultPasswordHash,
+      peran: "ORANG_TUA",
+      statusAktif: true,
+      waConsent: true,
+      waConsentAt: new Date(),
+    },
+  });
+
+  const ortuBudi = await prisma.user.upsert({
+    where: { username: "ortu_budi" },
+    update: {},
+    create: {
+      username: "ortu_budi",
+      nama: "Ibu Rina (Wali Budi)",
+      kontak: "6281200000007",
+      passwordHash: defaultPasswordHash,
+      peran: "ORANG_TUA",
+      statusAktif: true,
+      waConsent: true,
+      waConsentAt: new Date(),
+    },
+  });
+
+  const tahunAktif = await prisma.tahunAjaran.upsert({
+    where: { nama_semester: { nama: "2026/2027", semester: "GANJIL" } },
+    update: { isAktif: true },
+    create: {
+      nama: "2026/2027",
+      semester: "GANJIL",
+      isAktif: true,
+    },
+  });
+
+  const kelas7A = await prisma.kelas.upsert({
+    where: { nama_tahunAjaranId: { nama: "7A", tahunAjaranId: tahunAktif.id } },
+    update: { waliKelasId: guruKelas.id },
+    create: {
+      nama: "7A",
+      jenjang: "7",
+      tahunAjaranId: tahunAktif.id,
+      waliKelasId: guruKelas.id,
+    },
+  });
+
+  const kelas7B = await prisma.kelas.upsert({
+    where: { nama_tahunAjaranId: { nama: "7B", tahunAjaranId: tahunAktif.id } },
+    update: {},
+    create: {
+      nama: "7B",
+      jenjang: "7",
+      tahunAjaranId: tahunAktif.id,
+    },
+  });
+
+  const siswaAhmad = await prisma.siswa.upsert({
+    where: { nis: "2026001" },
+    update: { kelasId: kelas7A.id },
+    create: {
+      nis: "2026001",
+      nisn: "0091000001",
+      nama: "Ahmad Fauzan",
+      jenisKelamin: "L",
+      tempatLahir: "Bandung",
+      tanggalLahir: new Date("2013-05-12"),
+      alamat: "Jl. Pesantren No. 10, Bandung",
+      namaAyah: "Abdullah",
+      namaIbu: "Khadijah",
+      kelasId: kelas7A.id,
+    },
+  });
+
+  const siswaFatimah = await prisma.siswa.upsert({
+    where: { nis: "2026002" },
+    update: { kelasId: kelas7A.id },
+    create: {
+      nis: "2026002",
+      nisn: "0091000002",
+      nama: "Fatimah Az-Zahra",
+      jenisKelamin: "P",
+      tempatLahir: "Bandung",
+      tanggalLahir: new Date("2013-08-21"),
+      alamat: "Jl. Pesantren No. 10, Bandung",
+      namaAyah: "Abdullah",
+      namaIbu: "Khadijah",
+      kelasId: kelas7A.id,
+    },
+  });
+
+  const siswaBudi = await prisma.siswa.upsert({
+    where: { nis: "2026003" },
+    update: { kelasId: kelas7B.id },
+    create: {
+      nis: "2026003",
+      nisn: "0091000003",
+      nama: "Budi Santoso",
+      jenisKelamin: "L",
+      tempatLahir: "Garut",
+      tanggalLahir: new Date("2013-02-14"),
+      alamat: "Jl. Merdeka No. 45",
+      namaAyah: "Susilo",
+      namaIbu: "Rina",
+      kelasId: kelas7B.id,
+    },
+  });
+
+  await prisma.relasiWaliSiswa.upsert({
+    where: { userId_siswaId: { userId: ortuAhmad.id, siswaId: siswaAhmad.id } },
+    update: {},
+    create: { userId: ortuAhmad.id, siswaId: siswaAhmad.id, hubungan: "AYAH" },
+  });
+
+  await prisma.relasiWaliSiswa.upsert({
+    where: { userId_siswaId: { userId: ortuAhmad.id, siswaId: siswaFatimah.id } },
+    update: {},
+    create: { userId: ortuAhmad.id, siswaId: siswaFatimah.id, hubungan: "AYAH" },
+  });
+
+  await prisma.relasiWaliSiswa.upsert({
+    where: { userId_siswaId: { userId: ortuBudi.id, siswaId: siswaBudi.id } },
+    update: {},
+    create: { userId: ortuBudi.id, siswaId: siswaBudi.id, hubungan: "IBU" },
+  });
+
+  const mapelMtk = await prisma.mataPelajaran.upsert({
+    where: { kode: "MTK-7" },
+    update: {},
+    create: { kode: "MTK-7", nama: "Matematika", jenjang: "7" },
+  });
+
+  await prisma.mataPelajaran.upsert({
+    where: { kode: "BIN-7" },
+    update: {},
+    create: { kode: "BIN-7", nama: "Bahasa Indonesia", jenjang: "7" },
+  });
+
+  const existingJadwal = await prisma.jadwalMapel.findFirst({
+    where: {
+      mapelId: mapelMtk.id,
+      kelasId: kelas7A.id,
+      tahunAjaranId: tahunAktif.id,
+      hari: "SENIN",
+    },
+  });
+
+  if (!existingJadwal) {
+    await prisma.jadwalMapel.create({
+      data: {
+        mapelId: mapelMtk.id,
+        kelasId: kelas7A.id,
+        tahunAjaranId: tahunAktif.id,
+        guruId: guruBidang.id,
+        hari: "SENIN",
+        jamMulai: "07:30",
+        jamSelesai: "08:50",
+      },
+    });
+  }
+
+  console.log("Seed Fase 1 selesai. Admin TU:", tuUmum.username);
+}
+
+main()
+  .catch((e) => {
+    console.error("Seed gagal:", e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

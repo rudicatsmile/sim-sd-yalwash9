@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Peran {
+  TU_UMUM
+  TU_KEUANGAN
+  GURU_KELAS
+  GURU_BIDANG
+  TIM_KEAGAMAAN
+  ORANG_TUA
+}
+
+enum Semester {
+  GANJIL
+  GENAP
+}
+
+enum JenisKelamin {
+  L
+  P
+}
+
+enum HubunganWali {
+  AYAH
+  IBU
+  WALI
+}
+
+enum Hari {
+  SENIN
+  SELASA
+  RABU
+  KAMIS
+  JUMAT
+  SABTU
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique @db.VarChar(64)
+  nama         String   @db.VarChar(120)
+  kontak       String?  @db.VarChar(32)
+  passwordHash String   @db.VarChar(255)
+  peran        Peran
+  statusAktif  Boolean  @default(true)
+  waConsent    Boolean  @default(false)
+  waConsentAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  kelasWali     Kelas[]          @relation("WaliKelas")
+  relasiWali    RelasiWaliSiswa[]
+  jadwalMengajar JadwalMapel[]   @relation("GuruJadwal")
+  auditLogs     AuditLog[]
+
+  @@index([peran, statusAktif])
+}
+
+model LoginAttempt {
+  id          String    @id @default(cuid())
+  identifier  String    @unique @db.VarChar(128)
+  attempts    Int       @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+model TahunAjaran {
+  id            String   @id @default(cuid())
+  nama          String   @db.VarChar(32)
+  semester      Semester
+  isAktif       Boolean  @default(false)
+  nilaiTerkunci Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  kelas       Kelas[]
+  jadwalMapel JadwalMapel[]
+
+  @@unique([nama, semester])
+}
+
+model Kelas {
+  id            String      @id @default(cuid())
+  nama          String      @db.VarChar(32)
+  jenjang       String      @db.VarChar(16)
+  tahunAjaranId String
+  waliKelasId   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  tahunAjaran TahunAjaran   @relation(fields: [tahunAjaranId], references: [id], onDelete: Restrict)
+  waliKelas   User?         @relation("WaliKelas", fields: [waliKelasId], references: [id], onDelete: SetNull)
+  siswa       Siswa[]
+  jadwalMapel JadwalMapel[]
+
+  @@unique([nama, tahunAjaranId])
+  @@index([waliKelasId])
+}
+
+model Siswa {
+  id           String       @id @default(cuid())
+  nis          String       @unique @db.VarChar(32)
+  nisn         String       @unique @db.VarChar(32)
+  nama         String       @db.VarChar(120)
+  jenisKelamin JenisKelamin
+  tempatLahir  String       @db.VarChar(80)
+  tanggalLahir DateTime     @db.Date
+  alamat       String       @db.Text
+  namaAyah     String       @db.VarChar(120)
+  namaIbu      String       @db.VarChar(120)
+  kelasId      String?
+  statusAktif  Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  kelas      Kelas?           @relation(fields: [kelasId], references: [id], onDelete: SetNull)
+  relasiWali RelasiWaliSiswa[]
+
+  @@index([kelasId])
+  @@index([nama])
+}
+
+model RelasiWaliSiswa {
+  id        String       @id @default(cuid())
+  userId    String
+  siswaId   String
+  hubungan  HubunganWali
+  createdAt DateTime     @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  siswa Siswa @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, siswaId])
+  @@index([siswaId])
+}
+
+model MataPelajaran {
+  id        String   @id @default(cuid())
+  kode      String   @unique @db.VarChar(32)
+  nama      String   @db.VarChar(120)
+  jenjang   String   @db.VarChar(16)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  jadwal JadwalMapel[]
+
+  @@index([jenjang])
+}
+
+model JadwalMapel {
+  id            String   @id @default(cuid())
+  mapelId       String
+  kelasId       String
+  tahunAjaranId String
+  guruId        String
+  hari          Hari
+  jamMulai      String   @db.VarChar(5)
+  jamSelesai    String   @db.VarChar(5)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  mapel       MataPelajaran @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+  kelas       Kelas         @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  tahunAjaran TahunAjaran   @relation(fields: [tahunAjaranId], references: [id], onDelete: Restrict)
+  guru        User          @relation("GuruJadwal", fields: [guruId], references: [id], onDelete: Restrict)
+
+  @@index([kelasId, hari])
+  @@index([guruId, hari])
+  @@index([tahunAjaranId])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  aksi         String   @db.VarChar(32)
+  entitas      String   @db.VarChar(64)
+  entitasId    String   @db.VarChar(64)
+  nilaiSebelum Json?
+  nilaiSesudah Json?
+  waktu        DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entitas, entitasId])
+  @@index([userId, waktu])
+}
