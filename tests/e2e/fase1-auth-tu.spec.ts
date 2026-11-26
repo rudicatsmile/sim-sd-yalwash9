@@ -33,7 +33,7 @@ test.describe("Fase 1 E2E - Login, RBAC, dan Master TU", () => {
     await page.getByRole("button", { name: "Masuk" }).click();
 
     await expect(page).toHaveURL(/\/orang-tua/, { timeout: 15000 });
-    await expect(page.getByText("Ahmad Fauzan")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Ahmad Fauzan/ })).toBeVisible();
 
     // Akses langsung URL /tu-umum harus ditolak dan diarahkan kembali ke /orang-tua
     await page.goto("/tu-umum/siswa");
