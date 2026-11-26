@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { DAFTAR_114_SURAT } from "../src/lib/keagamaan/surat-data";
 
 const prisma = new PrismaClient();
 
@@ -436,6 +437,99 @@ async function main() {
   }
 
   console.log("Seed Fase 3 selesai.");
+
+  // Seed Fase 4: 114 Surat Al-Qur'an, Kriteria Tahfiz, dan contoh Setoran & Ujian
+  for (const sr of DAFTAR_114_SURAT) {
+    await prisma.referensiSurat.upsert({
+      where: { nomorSurat: sr.nomorSurat },
+      update: { namaSurat: sr.namaSurat, jumlahAyat: sr.jumlahAyat, juzTerkait: sr.juzTerkait },
+      create: sr,
+    });
+  }
+
+  await prisma.kriteriaTahfizConfig.upsert({
+    where: { program: "SALIHA" },
+    update: {},
+    create: {
+      program: "SALIHA",
+      bobotKomponenJson: {
+        bobotTajwid: 25,
+        bobotTahfiz: 35,
+        bobotFashohah: 20,
+        bobotKelancaran: 20,
+      },
+      nilaiMinimumLulus: 75,
+      updatedById: tuUmum.id,
+    },
+  });
+
+  await prisma.kriteriaTahfizConfig.upsert({
+    where: { program: "TAKHOSSUS" },
+    update: {},
+    create: {
+      program: "TAKHOSSUS",
+      bobotKomponenJson: {
+        bobotHafalanSurat: 34,
+        bobotHafalanDoa: 33,
+        bobotMateriTakhossus: 33,
+      },
+      nilaiMinimumLulus: 75,
+      updatedById: tuUmum.id,
+    },
+  });
+
+  const timKeagamaan = await prisma.user.findUnique({ where: { username: "tim_keagamaan" } });
+  const suratAnNaba = await prisma.referensiSurat.findUnique({ where: { nomorSurat: 78 } });
+  if (timKeagamaan && suratAnNaba) {
+    const existingSetoran = await prisma.setoranSaliha.findFirst({
+      where: { siswaId: siswaAhmad.id },
+    });
+    if (!existingSetoran) {
+      await prisma.setoranSaliha.create({
+        data: {
+          siswaId: siswaAhmad.id,
+          tanggal: todayDate,
+          juz: 30,
+          suratId: suratAnNaba.id,
+          ayatMulai: 1,
+          ayatBerhenti: 20,
+          musyrifId: timKeagamaan.id,
+          musyrifNama: timKeagamaan.nama,
+          catatan: "Lancar dengan perbaikan mad wajib",
+        },
+      });
+    }
+
+    const existingUjianSaliha = await prisma.ujianTahfizSaliha.findFirst({
+      where: { siswaId: siswaAhmad.id },
+    });
+    if (!existingUjianSaliha) {
+      await prisma.ujianTahfizSaliha.create({
+        data: {
+          siswaId: siswaAhmad.id,
+          tanggal: todayDate,
+          juz: 30,
+          pengujiId: timKeagamaan.id,
+          pengujiNama: timKeagamaan.nama,
+          tajwid: 84,
+          tahfiz: 88,
+          fashohah: 82,
+          kelancaran: 86,
+          nilaiTotal: 85.4,
+          statusLulus: "LULUS",
+          kriteriaDipakaiJson: {
+            bobotTajwid: 25,
+            bobotTahfiz: 35,
+            bobotFashohah: 20,
+            bobotKelancaran: 20,
+            nilaiMinimumLulus: 75,
+          },
+        },
+      });
+    }
+  }
+
+  console.log("Seed Fase 4 selesai (114 surat & kriteria tahfiz).");
 }
 
 main()

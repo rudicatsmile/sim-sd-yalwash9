@@ -64,6 +64,16 @@ enum ModeKomponenKosong {
   HITUNG_NOL
 }
 
+enum ProgramKeagamaan {
+  SALIHA
+  TAKHOSSUS
+}
+
+enum StatusKelulusan {
+  LULUS
+  TIDAK_LULUS
+}
+
 model User {
   id           String    @id @default(cuid())
   username     String    @unique @db.VarChar(64)
@@ -77,23 +87,28 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  kelasWali            Kelas[]              @relation("WaliKelas")
+  kelasWali            Kelas[]                      @relation("WaliKelas")
   relasiWali           RelasiWaliSiswa[]
-  jadwalMengajar       JadwalMapel[]        @relation("GuruJadwal")
+  jadwalMengajar       JadwalMapel[]                @relation("GuruJadwal")
   auditLogs            AuditLog[]
-  absensiDicatat       Absensi[]            @relation("AbsensiDicatat")
-  absensiDiubah        Absensi[]            @relation("AbsensiDiubah")
-  tabunganDicatat      Tabungan[]           @relation("TabunganDicatat")
-  tabunganDivalidasi   Tabungan[]           @relation("TabunganDivalidasi")
-  pembayaranDicatat    Pembayaran[]         @relation("PembayaranDicatat")
-  pembayaranDivalidasi Pembayaran[]         @relation("PembayaranDivalidasi")
-  tugasDibuat          Tugas[]              @relation("TugasPembuat")
-  jurnalDibuat         Jurnal[]             @relation("JurnalPembuat")
-  bobotDiubah          BobotNilaiConfig[]   @relation("BobotUpdatedBy")
-  formatifDiinput      NilaiFormatif[]      @relation("FormatifGuru")
-  sumatifDiinput       NilaiSumatifHarian[] @relation("SumatifGuru")
-  stsDiinput           NilaiSTS[]           @relation("StsGuru")
-  sasDiinput           NilaiSAS[]           @relation("SasGuru")
+  absensiDicatat       Absensi[]                    @relation("AbsensiDicatat")
+  absensiDiubah        Absensi[]                    @relation("AbsensiDiubah")
+  tabunganDicatat      Tabungan[]                   @relation("TabunganDicatat")
+  tabunganDivalidasi   Tabungan[]                   @relation("TabunganDivalidasi")
+  pembayaranDicatat    Pembayaran[]                 @relation("PembayaranDicatat")
+  pembayaranDivalidasi Pembayaran[]                 @relation("PembayaranDivalidasi")
+  tugasDibuat          Tugas[]                      @relation("TugasPembuat")
+  jurnalDibuat         Jurnal[]                     @relation("JurnalPembuat")
+  bobotDiubah          BobotNilaiConfig[]           @relation("BobotUpdatedBy")
+  formatifDiinput      NilaiFormatif[]              @relation("FormatifGuru")
+  sumatifDiinput       NilaiSumatifHarian[]         @relation("SumatifGuru")
+  stsDiinput           NilaiSTS[]                   @relation("StsGuru")
+  sasDiinput           NilaiSAS[]                   @relation("SasGuru")
+  kriteriaTahfizDiubah KriteriaTahfizConfig[]       @relation("TahfizConfigUpdatedBy")
+  setoranSaliha        SetoranSaliha[]              @relation("MusyrifSetoran")
+  ujianSaliha          UjianTahfizSaliha[]          @relation("PengujiSaliha")
+  pembelajaranTakhossus NilaiPembelajaranTakhossus[] @relation("PengajarTakhossus")
+  ujianTakhossus       UjianTakhossus[]             @relation("PengujiTakhossus")
 
   @@index([peran, statusAktif])
 }
@@ -115,15 +130,15 @@ model TahunAjaran {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  kelas            Kelas[]
-  jadwalMapel      JadwalMapel[]
-  pembayaran       Pembayaran[]
-  bobotConfigs     BobotNilaiConfig[]
-  nilaiFormatif    NilaiFormatif[]
-  nilaiSumatif     NilaiSumatifHarian[]
-  nilaiSTS         NilaiSTS[]
-  nilaiSAS         NilaiSAS[]
-  nilaiMapel       NilaiMapel[]
+  kelas        Kelas[]
+  jadwalMapel  JadwalMapel[]
+  pembayaran   Pembayaran[]
+  bobotConfigs BobotNilaiConfig[]
+  nilaiFormatif NilaiFormatif[]
+  nilaiSumatif NilaiSumatifHarian[]
+  nilaiSTS     NilaiSTS[]
+  nilaiSAS     NilaiSAS[]
+  nilaiMapel   NilaiMapel[]
 
   @@unique([nama, semester])
 }
@@ -165,16 +180,20 @@ model Siswa {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  kelas         Kelas?               @relation(fields: [kelasId], references: [id], onDelete: SetNull)
-  relasiWali    RelasiWaliSiswa[]
-  absensi       Absensi[]
-  tabungan      Tabungan[]
-  pembayaran    Pembayaran[]
-  nilaiFormatif NilaiFormatif[]
-  nilaiSumatif  NilaiSumatifHarian[]
-  nilaiSTS      NilaiSTS[]
-  nilaiSAS      NilaiSAS[]
-  nilaiMapel    NilaiMapel[]
+  kelas                 Kelas?                       @relation(fields: [kelasId], references: [id], onDelete: SetNull)
+  relasiWali            RelasiWaliSiswa[]
+  absensi               Absensi[]
+  tabungan              Tabungan[]
+  pembayaran            Pembayaran[]
+  nilaiFormatif         NilaiFormatif[]
+  nilaiSumatif          NilaiSumatifHarian[]
+  nilaiSTS              NilaiSTS[]
+  nilaiSAS              NilaiSAS[]
+  nilaiMapel            NilaiMapel[]
+  setoranSaliha         SetoranSaliha[]
+  ujianSaliha           UjianTahfizSaliha[]
+  pembelajaranTakhossus NilaiPembelajaranTakhossus[]
+  ujianTakhossus        UjianTakhossus[]
 
   @@index([kelasId])
   @@index([nama])
@@ -464,6 +483,106 @@ model NilaiMapel {
 
   @@unique([siswaId, mapelId, tahunAjaranId])
   @@index([mapelId, tahunAjaranId])
+}
+
+model ReferensiSurat {
+  id         String @id @default(cuid())
+  nomorSurat Int    @unique
+  namaSurat  String @db.VarChar(80)
+  jumlahAyat Int
+  juzTerkait String @db.VarChar(32)
+
+  setoranSaliha SetoranSaliha[]
+}
+
+model KriteriaTahfizConfig {
+  id                      String           @id @default(cuid())
+  program                 ProgramKeagamaan @unique
+  bobotKomponenJson       Json
+  nilaiMinimumLulus       Decimal          @db.Decimal(5, 2)
+  batasMinimumPerKomponen Decimal?         @db.Decimal(5, 2)
+  updatedById             String?
+  updatedAt               DateTime         @updatedAt
+
+  updatedBy User? @relation("TahfizConfigUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+model SetoranSaliha {
+  id           String   @id @default(cuid())
+  siswaId      String
+  tanggal      DateTime @db.Date
+  juz          Int
+  suratId      String
+  ayatMulai    Int
+  ayatBerhenti Int
+  musyrifId    String
+  musyrifNama  String   @db.VarChar(120)
+  catatan      String?  @db.Text
+  createdAt    DateTime @default(now())
+
+  siswa   Siswa          @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  surat   ReferensiSurat @relation(fields: [suratId], references: [id], onDelete: Restrict)
+  musyrif User           @relation("MusyrifSetoran", fields: [musyrifId], references: [id], onDelete: Restrict)
+
+  @@index([siswaId, tanggal])
+}
+
+model UjianTahfizSaliha {
+  id                  String          @id @default(cuid())
+  siswaId             String
+  tanggal             DateTime        @db.Date
+  juz                 Int
+  pengujiId           String
+  pengujiNama         String          @db.VarChar(120)
+  tajwid              Decimal         @db.Decimal(5, 2)
+  tahfiz              Decimal         @db.Decimal(5, 2)
+  fashohah            Decimal         @db.Decimal(5, 2)
+  kelancaran          Decimal         @db.Decimal(5, 2)
+  nilaiTotal          Decimal         @db.Decimal(5, 2)
+  statusLulus         StatusKelulusan
+  kriteriaDipakaiJson Json
+  createdAt           DateTime        @default(now())
+
+  siswa   Siswa @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  penguji User  @relation("PengujiSaliha", fields: [pengujiId], references: [id], onDelete: Restrict)
+
+  @@index([siswaId, tanggal])
+}
+
+model NilaiPembelajaranTakhossus {
+  id                     String   @id @default(cuid())
+  siswaId                String
+  tanggal                DateTime @db.Date
+  formatifHarian         Decimal  @db.Decimal(5, 2)
+  sumatifHarian          Decimal  @db.Decimal(5, 2)
+  progresBacaan          Decimal  @db.Decimal(5, 2)
+  nilaiTotalPembelajaran Decimal  @db.Decimal(5, 2)
+  pengajarId             String
+  createdAt              DateTime @default(now())
+
+  siswa    Siswa @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  pengajar User  @relation("PengajarTakhossus", fields: [pengajarId], references: [id], onDelete: Restrict)
+
+  @@index([siswaId, tanggal])
+}
+
+model UjianTakhossus {
+  id                  String          @id @default(cuid())
+  siswaId             String
+  tanggal             DateTime        @db.Date
+  hafalanSurat        Decimal         @db.Decimal(5, 2)
+  hafalanDoa          Decimal         @db.Decimal(5, 2)
+  materiTakhossus     Decimal         @db.Decimal(5, 2)
+  nilaiTotal          Decimal         @db.Decimal(5, 2)
+  statusLulus         StatusKelulusan
+  pengujiId           String
+  kriteriaDipakaiJson Json
+  createdAt           DateTime        @default(now())
+
+  siswa   Siswa @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  penguji User  @relation("PengujiTakhossus", fields: [pengujiId], references: [id], onDelete: Restrict)
+
+  @@index([siswaId, tanggal])
 }
 
 model AuditLog {
