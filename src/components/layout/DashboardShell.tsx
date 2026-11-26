@@ -33,6 +33,7 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
     { href: "/tu-umum/mapel-jadwal", label: "Kelas, Mapel & Jadwal", icon: <CalendarClock className="h-4 w-4" /> },
     { href: "/tu-umum/tabungan", label: "Edit & Validasi Tabungan", icon: <Wallet className="h-4 w-4" /> },
     { href: "/tu-umum/bobot-nilai", label: "Bobot & Kunci Nilai", icon: <BookOpen className="h-4 w-4" /> },
+    { href: "/tu-umum/tahfiz-kriteria", label: "Kriteria Kelulusan Tahfiz", icon: <School className="h-4 w-4" /> },
     { href: "/tu-umum/akun", label: "Akun & Relasi Wali", icon: <Users className="h-4 w-4" /> },
   ],
   TU_KEUANGAN: [
