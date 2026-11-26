@@ -25,6 +25,12 @@ interface TugasRow {
   mediaName: string | null;
   kelas: { id: string; nama: string };
   mapel: { id: string; nama: string };
+  notifikasi?: Array<{
+    id: string;
+    status: string;
+    nomorTujuan: string;
+    lastError: string | null;
+  }>;
 }
 
 interface JurnalRow {
@@ -112,7 +118,10 @@ export function TugasJurnalManager({
       setJudul("");
       setInstruksi("");
       setMediaFile(null);
-      setSuccess(`Tugas "${json.data.judul}" berhasil disimpan.`);
+      const waInfo = json.notifikasi
+        ? ` Antrean WA dibuat untuk ${json.notifikasi.createdCount} wali.`
+        : "";
+      setSuccess(`Tugas "${json.data.judul}" berhasil disimpan.${waInfo}`);
       await refreshAll();
     } finally {
       setSubmittingTugas(false);
@@ -331,6 +340,37 @@ export function TugasJurnalManager({
                       </a>
                     )}
                   </div>
+                  {t.notifikasi && t.notifikasi.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 text-xs">
+                      {t.notifikasi.map((n) => (
+                        <span key={n.id} className="inline-flex items-center gap-1">
+                          <Badge
+                            variant={
+                              n.status === "TERKIRIM"
+                                ? "success"
+                                : n.status === "GAGAL"
+                                  ? "danger"
+                                  : "warning"
+                            }
+                          >
+                            WA {n.nomorTujuan}: {n.status}
+                          </Badge>
+                          {n.status === "GAGAL" && (
+                            <button
+                              type="button"
+                              className="text-emerald-700 underline cursor-pointer"
+                              onClick={async () => {
+                                await fetch(`/api/notifikasi/${n.id}/retry`, { method: "POST" });
+                                await refreshAll();
+                              }}
+                            >
+                              Kirim Ulang
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))
             )}
