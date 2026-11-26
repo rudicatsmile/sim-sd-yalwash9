@@ -4,6 +4,7 @@ import { requireApiAuth } from "@/lib/rbac/guard";
 import { verifyTeacherClassSubjectScope } from "@/lib/rbac/teacher-scope";
 import { tugasSchema } from "@/lib/validators/fase2";
 import { getFileStorage } from "@/lib/storage/storage";
+import { queueTaskNotifications } from "@/lib/queue/whatsapp-queue";
 
 export async function PATCH(
   req: NextRequest,
@@ -50,9 +51,28 @@ export async function PATCH(
       instruksi: parsed.data.instruksi,
       tenggat: parsed.data.tenggat ? new Date(parsed.data.tenggat) : undefined,
     },
+    include: {
+      kelas: { select: { id: true, nama: true } },
+      mapel: { select: { id: true, nama: true } },
+    },
   });
 
-  return NextResponse.json({ data: updated });
+  let notifSummary = { createdCount: 0, queuedCount: 0 };
+  try {
+    notifSummary = await queueTaskNotifications({
+      event: "UPDATED",
+      tugasId: updated.id,
+      judul: updated.judul,
+      kelasId: updated.kelasId,
+      kelasNama: updated.kelas.nama,
+      mapelNama: updated.mapel.nama,
+      tenggat: updated.tenggat,
+    });
+  } catch {
+    // Abaikan error antrean WA
+  }
+
+  return NextResponse.json({ data: updated, notifikasi: notifSummary });
 }
 
 export async function DELETE(

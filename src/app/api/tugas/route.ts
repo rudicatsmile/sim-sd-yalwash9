@@ -4,6 +4,7 @@ import { requireApiAuth } from "@/lib/rbac/guard";
 import { verifyTeacherClassSubjectScope } from "@/lib/rbac/teacher-scope";
 import { tugasSchema } from "@/lib/validators/fase2";
 import { getFileStorage } from "@/lib/storage/storage";
+import { queueTaskNotifications } from "@/lib/queue/whatsapp-queue";
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth(req, ["GURU_KELAS", "GURU_BIDANG"]);
@@ -42,6 +43,9 @@ export async function GET(req: NextRequest) {
       kelas: { select: { id: true, nama: true } },
       mapel: { select: { id: true, nama: true } },
       pembuat: { select: { id: true, nama: true } },
+      notifikasi: {
+        select: { id: true, status: true, nomorTujuan: true, messageId: true, lastError: true },
+      },
     },
     orderBy: [{ createdAt: "desc" }],
   });
@@ -106,6 +110,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // 1. Simpan Tugas lebih dulu (FR-WA-01)
   const created = await prisma.tugas.create({
     data: {
       judul: parsed.data.judul,
@@ -125,5 +130,21 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  return NextResponse.json({ data: created }, { status: 201 });
+  // 2. Buat antrean notifikasi WA secara terpisah; kegagalan tidak membatalkan tugas (FR-WA-01 & FR-WA-02)
+  let notifSummary = { createdCount: 0, queuedCount: 0 };
+  try {
+    notifSummary = await queueTaskNotifications({
+      event: "CREATED",
+      tugasId: created.id,
+      judul: created.judul,
+      kelasId: created.kelasId,
+      kelasNama: created.kelas.nama,
+      mapelNama: created.mapel.nama,
+      tenggat: created.tenggat,
+    });
+  } catch {
+    // Kegagalan antrean tidak boleh membatalkan data tugas
+  }
+
+  return NextResponse.json({ data: created, notifikasi: notifSummary }, { status: 201 });
 }
