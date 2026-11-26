@@ -236,7 +236,96 @@ async function main() {
     });
   }
 
-  console.log("Seed Fase 1 selesai. Admin TU:", tuUmum.username);
+  // Seed contoh Fase 2 (idempoten)
+  const todayDate = new Date(new Date().toISOString().slice(0, 10));
+  await prisma.absensi.upsert({
+    where: { siswaId_tanggal: { siswaId: siswaAhmad.id, tanggal: todayDate } },
+    update: {},
+    create: {
+      siswaId: siswaAhmad.id,
+      kelasId: kelas7A.id,
+      tanggal: todayDate,
+      status: "HADIR",
+      dicatatOlehId: guruKelas.id,
+    },
+  });
+
+  const existingTabungan = await prisma.tabungan.findFirst({
+    where: { siswaId: siswaAhmad.id },
+  });
+  if (!existingTabungan) {
+    await prisma.tabungan.create({
+      data: {
+        siswaId: siswaAhmad.id,
+        tanggal: todayDate,
+        nominal: 25000,
+        ceklisKesesuaian: true,
+        catatan: "Setoran awal semester",
+        dicatatOlehId: guruKelas.id,
+        divalidasiOlehId: tuUmum.id,
+        divalidasiPada: new Date(),
+      },
+    });
+  }
+
+  const existingTugas = await prisma.tugas.findFirst({
+    where: { kelasId: kelas7A.id, mapelId: mapelMtk.id },
+  });
+  if (!existingTugas) {
+    await prisma.tugas.create({
+      data: {
+        judul: "Latihan Bilangan Bulat",
+        mapelId: mapelMtk.id,
+        kelasId: kelas7A.id,
+        tenggat: new Date(Date.now() + 2 * 86400000),
+        instruksi: "Kerjakan soal halaman 12 nomor 1 sampai 5 di buku tulis.",
+        pembuatId: guruBidang.id,
+        peranPembuat: "GURU_BIDANG",
+      },
+    });
+  }
+
+  const existingJurnal = await prisma.jurnal.findFirst({
+    where: { kelasId: kelas7A.id, tanggal: todayDate },
+  });
+  if (!existingJurnal) {
+    await prisma.jurnal.create({
+      data: {
+        tanggal: todayDate,
+        mapelId: mapelMtk.id,
+        kelasId: kelas7A.id,
+        bab: "Bab 1: Bilangan Bulat",
+        kegiatan: "Penjelasan operasi penjumlahan dan pengurangan bilangan bulat.",
+        pembuatId: guruBidang.id,
+        peranPembuat: "GURU_BIDANG",
+      },
+    });
+  }
+
+  const tuKeuangan = await prisma.user.findUnique({ where: { username: "tu_keuangan" } });
+  if (tuKeuangan) {
+    const existingBayar = await prisma.pembayaran.findFirst({
+      where: { siswaId: siswaAhmad.id, periode: "Juli 2026" },
+    });
+    if (!existingBayar) {
+      await prisma.pembayaran.create({
+        data: {
+          siswaId: siswaAhmad.id,
+          tahunAjaranId: tahunAktif.id,
+          jenis: "SPP",
+          periode: "Juli 2026",
+          nominal: 350000,
+          nominalTerbayar: 350000,
+          status: "TERVALIDASI",
+          dicatatOlehId: tuKeuangan.id,
+          tervalidasiOlehId: tuKeuangan.id,
+          tervalidasiPada: new Date(),
+        },
+      });
+    }
+  }
+
+  console.log("Seed Fase 1 & 2 selesai. Admin TU:", tuUmum.username);
 }
 
 main()

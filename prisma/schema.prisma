@@ -41,6 +41,24 @@ enum Hari {
   SABTU
 }
 
+enum StatusAbsensi {
+  HADIR
+  IZIN
+  SAKIT
+}
+
+enum JenisPembayaran {
+  SPP
+  DAFTAR_ULANG
+}
+
+enum StatusPembayaran {
+  BELUM
+  SEBAGIAN
+  LUNAS
+  TERVALIDASI
+}
+
 model User {
   id           String   @id @default(cuid())
   username     String   @unique @db.VarChar(64)
@@ -54,10 +72,18 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  kelasWali     Kelas[]          @relation("WaliKelas")
-  relasiWali    RelasiWaliSiswa[]
-  jadwalMengajar JadwalMapel[]   @relation("GuruJadwal")
-  auditLogs     AuditLog[]
+  kelasWali            Kelas[]          @relation("WaliKelas")
+  relasiWali           RelasiWaliSiswa[]
+  jadwalMengajar       JadwalMapel[]    @relation("GuruJadwal")
+  auditLogs            AuditLog[]
+  absensiDicatat       Absensi[]        @relation("AbsensiDicatat")
+  absensiDiubah        Absensi[]        @relation("AbsensiDiubah")
+  tabunganDicatat      Tabungan[]       @relation("TabunganDicatat")
+  tabunganDivalidasi   Tabungan[]       @relation("TabunganDivalidasi")
+  pembayaranDicatat    Pembayaran[]     @relation("PembayaranDicatat")
+  pembayaranDivalidasi Pembayaran[]     @relation("PembayaranDivalidasi")
+  tugasDibuat          Tugas[]          @relation("TugasPembuat")
+  jurnalDibuat         Jurnal[]         @relation("JurnalPembuat")
 
   @@index([peran, statusAktif])
 }
@@ -81,6 +107,7 @@ model TahunAjaran {
 
   kelas       Kelas[]
   jadwalMapel JadwalMapel[]
+  pembayaran  Pembayaran[]
 
   @@unique([nama, semester])
 }
@@ -98,6 +125,9 @@ model Kelas {
   waliKelas   User?         @relation("WaliKelas", fields: [waliKelasId], references: [id], onDelete: SetNull)
   siswa       Siswa[]
   jadwalMapel JadwalMapel[]
+  absensi     Absensi[]
+  tugas       Tugas[]
+  jurnal      Jurnal[]
 
   @@unique([nama, tahunAjaranId])
   @@index([waliKelasId])
@@ -121,6 +151,9 @@ model Siswa {
 
   kelas      Kelas?           @relation(fields: [kelasId], references: [id], onDelete: SetNull)
   relasiWali RelasiWaliSiswa[]
+  absensi    Absensi[]
+  tabungan   Tabungan[]
+  pembayaran Pembayaran[]
 
   @@index([kelasId])
   @@index([nama])
@@ -149,6 +182,8 @@ model MataPelajaran {
   updatedAt DateTime @updatedAt
 
   jadwal JadwalMapel[]
+  tugas  Tugas[]
+  jurnal Jurnal[]
 
   @@index([jenjang])
 }
@@ -173,6 +208,116 @@ model JadwalMapel {
   @@index([kelasId, hari])
   @@index([guruId, hari])
   @@index([tahunAjaranId])
+}
+
+model Absensi {
+  id            String        @id @default(cuid())
+  siswaId       String
+  kelasId       String
+  tanggal       DateTime      @db.Date
+  status        StatusAbsensi
+  catatan       String?       @db.Text
+  dicatatOlehId String
+  diubahOlehId  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  siswa       Siswa @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  kelas       Kelas @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  dicatatOleh User  @relation("AbsensiDicatat", fields: [dicatatOlehId], references: [id], onDelete: Restrict)
+  diubahOleh  User? @relation("AbsensiDiubah", fields: [diubahOlehId], references: [id], onDelete: SetNull)
+
+  @@unique([siswaId, tanggal])
+  @@index([kelasId, tanggal])
+}
+
+model Tabungan {
+  id               String    @id @default(cuid())
+  siswaId          String
+  tanggal          DateTime  @db.Date
+  nominal          Decimal   @db.Decimal(12, 2)
+  ceklisKesesuaian Boolean   @default(false)
+  catatan          String?   @db.Text
+  dicatatOlehId    String
+  divalidasiOlehId String?
+  divalidasiPada   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  siswa          Siswa @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  dicatatOleh    User  @relation("TabunganDicatat", fields: [dicatatOlehId], references: [id], onDelete: Restrict)
+  divalidasiOleh User? @relation("TabunganDivalidasi", fields: [divalidasiOlehId], references: [id], onDelete: SetNull)
+
+  @@index([siswaId, tanggal])
+}
+
+model Pembayaran {
+  id                String           @id @default(cuid())
+  siswaId           String
+  tahunAjaranId     String
+  jenis             JenisPembayaran
+  periode           String           @db.VarChar(64)
+  nominal           Decimal          @db.Decimal(12, 2)
+  nominalTerbayar   Decimal          @db.Decimal(12, 2)
+  status            StatusPembayaran @default(BELUM)
+  catatan           String?          @db.Text
+  dicatatOlehId     String
+  tervalidasiOlehId String?
+  tervalidasiPada   DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  siswa           Siswa       @relation(fields: [siswaId], references: [id], onDelete: Cascade)
+  tahunAjaran     TahunAjaran @relation(fields: [tahunAjaranId], references: [id], onDelete: Restrict)
+  dicatatOleh     User        @relation("PembayaranDicatat", fields: [dicatatOlehId], references: [id], onDelete: Restrict)
+  tervalidasiOleh User?       @relation("PembayaranDivalidasi", fields: [tervalidasiOlehId], references: [id], onDelete: SetNull)
+
+  @@index([siswaId, status])
+  @@index([tahunAjaranId])
+}
+
+model Tugas {
+  id           String   @id @default(cuid())
+  judul        String   @db.VarChar(180)
+  mapelId      String
+  kelasId      String
+  tenggat      DateTime
+  instruksi    String   @db.Text
+  mediaKey     String?  @db.VarChar(255)
+  mediaName    String?  @db.VarChar(255)
+  mediaMime    String?  @db.VarChar(120)
+  pembuatId    String
+  peranPembuat Peran
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  mapel   MataPelajaran @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+  kelas   Kelas         @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  pembuat User          @relation("TugasPembuat", fields: [pembuatId], references: [id], onDelete: Restrict)
+
+  @@index([kelasId, tenggat])
+  @@index([pembuatId])
+}
+
+model Jurnal {
+  id               String   @id @default(cuid())
+  tanggal          DateTime @db.Date
+  mapelId          String
+  kelasId          String
+  bab              String   @db.VarChar(160)
+  kegiatan         String   @db.Text
+  kejadianLuarBiasa String?  @db.Text
+  pembuatId        String
+  peranPembuat     Peran
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  mapel   MataPelajaran @relation(fields: [mapelId], references: [id], onDelete: Restrict)
+  kelas   Kelas         @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  pembuat User          @relation("JurnalPembuat", fields: [pembuatId], references: [id], onDelete: Restrict)
+
+  @@index([kelasId, tanggal])
+  @@index([pembuatId])
 }
 
 model AuditLog {
