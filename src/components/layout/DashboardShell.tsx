@@ -32,6 +32,7 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
     { href: "/tu-umum/siswa", label: "Data Siswa & Impor", icon: <GraduationCap className="h-4 w-4" /> },
     { href: "/tu-umum/mapel-jadwal", label: "Kelas, Mapel & Jadwal", icon: <CalendarClock className="h-4 w-4" /> },
     { href: "/tu-umum/tabungan", label: "Edit & Validasi Tabungan", icon: <Wallet className="h-4 w-4" /> },
+    { href: "/tu-umum/bobot-nilai", label: "Bobot & Kunci Nilai", icon: <BookOpen className="h-4 w-4" /> },
     { href: "/tu-umum/akun", label: "Akun & Relasi Wali", icon: <Users className="h-4 w-4" /> },
   ],
   TU_KEUANGAN: [
@@ -46,6 +47,7 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
   GURU_BIDANG: [
     { href: "/guru-bidang", label: "Dashboard Mapel", icon: <BookOpen className="h-4 w-4" /> },
     { href: "/guru-bidang/tugas-jurnal", label: "Tugas & Jurnal", icon: <CalendarClock className="h-4 w-4" /> },
+    { href: "/guru-bidang/penilaian", label: "Penilaian & Rekap", icon: <GraduationCap className="h-4 w-4" /> },
   ],
   TIM_KEAGAMAAN: [
     { href: "/keagamaan", label: "Program Keagamaan", icon: <BookOpen className="h-4 w-4" /> },

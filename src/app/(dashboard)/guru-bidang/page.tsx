@@ -22,9 +22,14 @@ export default async function GuruBidangPage() {
             Mapel dan kelas yang ditugaskan kepada Anda (FR-GB-01).
           </p>
         </div>
-        <Button asChild>
-          <Link href="/guru-bidang/tugas-jurnal">Kelola Tugas & Jurnal</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/guru-bidang/tugas-jurnal">Kelola Tugas & Jurnal</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/guru-bidang/penilaian">Input Penilaian & Rekap</Link>
+          </Button>
+        </div>
       </div>
 
       <Card>
