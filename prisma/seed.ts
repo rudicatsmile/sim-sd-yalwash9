@@ -326,6 +326,116 @@ async function main() {
   }
 
   console.log("Seed Fase 1 & 2 selesai. Admin TU:", tuUmum.username);
+
+  // Seed Fase 3: Default BobotNilaiConfig & contoh nilai Matematika Ahmad Fauzan
+  const existingBobot = await prisma.bobotNilaiConfig.findFirst({
+    where: { tahunAjaranId: tahunAktif.id, jenjang: null, mapelId: null },
+  });
+  if (!existingBobot) {
+    await prisma.bobotNilaiConfig.create({
+      data: {
+        tahunAjaranId: tahunAktif.id,
+        bobotFormatif: 25,
+        bobotSumatifHarian: 25,
+        bobotSTS: 25,
+        bobotSAS: 25,
+        modeKomponenKosong: "ABAIKAN_DAN_RENORMALISASI",
+        updatedById: tuUmum.id,
+      },
+    });
+  }
+
+  const existingFormatif = await prisma.nilaiFormatif.findFirst({
+    where: { siswaId: siswaAhmad.id, mapelId: mapelMtk.id, tahunAjaranId: tahunAktif.id },
+  });
+  if (!existingFormatif) {
+    await prisma.nilaiFormatif.create({
+      data: {
+        siswaId: siswaAhmad.id,
+        mapelId: mapelMtk.id,
+        tahunAjaranId: tahunAktif.id,
+        tanggal: todayDate,
+        bab: "Bab 1",
+        subbab: "Bilangan Bulat",
+        nilai: 88,
+        guruId: guruBidang.id,
+      },
+    });
+    await prisma.nilaiSumatifHarian.create({
+      data: {
+        siswaId: siswaAhmad.id,
+        mapelId: mapelMtk.id,
+        tahunAjaranId: tahunAktif.id,
+        tanggal: todayDate,
+        bab: "Bab 1",
+        nilai: 90,
+        guruId: guruBidang.id,
+      },
+    });
+    await prisma.nilaiSTS.upsert({
+      where: {
+        siswaId_mapelId_tahunAjaranId: {
+          siswaId: siswaAhmad.id,
+          mapelId: mapelMtk.id,
+          tahunAjaranId: tahunAktif.id,
+        },
+      },
+      update: {},
+      create: {
+        siswaId: siswaAhmad.id,
+        mapelId: mapelMtk.id,
+        tahunAjaranId: tahunAktif.id,
+        nilai: 86,
+        guruId: guruBidang.id,
+      },
+    });
+    await prisma.nilaiSAS.upsert({
+      where: {
+        siswaId_mapelId_tahunAjaranId: {
+          siswaId: siswaAhmad.id,
+          mapelId: mapelMtk.id,
+          tahunAjaranId: tahunAktif.id,
+        },
+      },
+      update: {},
+      create: {
+        siswaId: siswaAhmad.id,
+        mapelId: mapelMtk.id,
+        tahunAjaranId: tahunAktif.id,
+        nilai: 92,
+        guruId: guruBidang.id,
+      },
+    });
+    await prisma.nilaiMapel.upsert({
+      where: {
+        siswaId_mapelId_tahunAjaranId: {
+          siswaId: siswaAhmad.id,
+          mapelId: mapelMtk.id,
+          tahunAjaranId: tahunAktif.id,
+        },
+      },
+      update: {},
+      create: {
+        siswaId: siswaAhmad.id,
+        mapelId: mapelMtk.id,
+        tahunAjaranId: tahunAktif.id,
+        rataFormatif: 88,
+        rataSumatifHarian: 90,
+        nilaiSTS: 86,
+        nilaiSAS: 92,
+        nilaiAkhir: 89,
+        bobotDipakaiJson: {
+          bobotFormatif: 25,
+          bobotSumatifHarian: 25,
+          bobotSTS: 25,
+          bobotSAS: 25,
+          modeKomponenKosong: "ABAIKAN_DAN_RENORMALISASI",
+        },
+      },
+    });
+  }
+
+  console.log("Seed Fase 3 selesai.");
 }
 
 main()
