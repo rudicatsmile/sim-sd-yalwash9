@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X, Pencil, Trash2, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,6 +88,16 @@ export function MapelJadwalManager({
   const [guruModalError, setGuruModalError] = useState<string | null>(null);
   const [guruModalSubmitting, setGuruModalSubmitting] = useState(false);
 
+  // Modal & Aksi Edit Mata Pelajaran
+  const [openEditMapelModal, setOpenEditMapelModal] = useState(false);
+  const [editMapelId, setEditMapelId] = useState("");
+  const [editMapelKode, setEditMapelKode] = useState("");
+  const [editMapelNama, setEditMapelNama] = useState("");
+  const [editMapelJenjang, setEditMapelJenjang] = useState("7");
+  const [editMapelSubmitting, setEditMapelSubmitting] = useState(false);
+  const [editMapelError, setEditMapelError] = useState<string | null>(null);
+  const [filterMapelJenjang, setFilterMapelJenjang] = useState<string>("ALL");
+
   // Form Mapel
   const [mapelKode, setMapelKode] = useState("");
   const [mapelNama, setMapelNama] = useState("");
@@ -163,6 +173,56 @@ export function MapelJadwalManager({
     setMapelKode("");
     setMapelNama("");
     setSuccess(`Mata pelajaran ${json.data.nama} berhasil ditambahkan.`);
+    await refreshAll();
+  }
+
+  function startEditMapel(m: MapelItem) {
+    setEditMapelId(m.id);
+    setEditMapelKode(m.kode);
+    setEditMapelNama(m.nama);
+    setEditMapelJenjang(m.jenjang);
+    setEditMapelError(null);
+    setOpenEditMapelModal(true);
+  }
+
+  async function handleUpdateMapel(e: React.FormEvent) {
+    e.preventDefault();
+    setEditMapelError(null);
+    setEditMapelSubmitting(true);
+    try {
+      const res = await fetch(`/api/mapel/${editMapelId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kode: editMapelKode.trim(),
+          nama: editMapelNama.trim(),
+          jenjang: editMapelJenjang,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEditMapelError(json.error || "Gagal memperbarui mata pelajaran.");
+        return;
+      }
+      setSuccess(`Mata pelajaran ${json.data.nama} berhasil diperbarui.`);
+      setOpenEditMapelModal(false);
+      await refreshAll();
+    } finally {
+      setEditMapelSubmitting(false);
+    }
+  }
+
+  async function handleDeleteMapel(id: string, nama: string) {
+    if (!window.confirm(`Yakin ingin menghapus mata pelajaran "${nama}"?`)) return;
+    setError(null);
+    setSuccess(null);
+    const res = await fetch(`/api/mapel/${id}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Gagal menghapus mata pelajaran.");
+      return;
+    }
+    setSuccess(`Mata pelajaran "${nama}" berhasil dihapus.`);
     await refreshAll();
   }
 
@@ -251,6 +311,10 @@ export function MapelJadwalManager({
   }
 
   const waliOptions = gurus.filter((g) => g.peran === "GURU_KELAS");
+
+  const filteredMapelList = mapelList.filter((m) =>
+    filterMapelJenjang === "ALL" ? true : m.jenjang === filterMapelJenjang
+  );
 
   return (
     <div className="space-y-6">
@@ -372,6 +436,102 @@ export function MapelJadwalManager({
           </CardContent>
         </Card>
       </div>
+
+      {/* Tabel Daftar Mata Pelajaran */}
+      <Card className="border-slate-200 shadow-sm">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 bg-slate-50/50 pb-3">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-5 w-5 text-indigo-600" />
+            <div>
+              <CardTitle className="text-base font-semibold text-slate-900">
+                Daftar Mata Pelajaran ({mapelList.length})
+              </CardTitle>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Kelola mata pelajaran per jenjang. Klik Edit untuk mengubah atau Hapus untuk menghapus.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <Label className="text-xs text-slate-600 whitespace-nowrap">Filter Jenjang:</Label>
+            <SelectField
+              value={filterMapelJenjang}
+              onChange={(e) => setFilterMapelJenjang(e.target.value)}
+              className="h-8 text-xs w-32"
+            >
+              <option value="ALL">Semua ({mapelList.length})</option>
+              <option value="7">Jenjang 7</option>
+              <option value="8">Jenjang 8</option>
+              <option value="9">Jenjang 9</option>
+            </SelectField>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/60">
+                  <th className="py-2.5 px-4 font-semibold">Kode Mapel</th>
+                  <th className="py-2.5 px-4 font-semibold">Nama Mata Pelajaran</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">Jenjang</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredMapelList.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-6 text-center text-slate-500 text-sm">
+                      Belum ada mata pelajaran untuk jenjang ini.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredMapelList.map((m) => (
+                    <tr key={m.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-2.5 px-4 font-mono font-medium text-slate-900">
+                        <Badge variant="secondary" className="font-mono bg-white">
+                          {m.kode}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-4 font-medium text-slate-800">{m.nama}</td>
+                      <td className="py-2.5 px-4 text-center">
+                        <Badge variant="secondary" className="text-xs">
+                          Kelas {m.jenjang}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        {!readOnly ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2.5 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                              onClick={() => startEditMapel(m)}
+                              title="Edit Mata Pelajaran"
+                            >
+                              <Pencil className="h-3.5 w-3.5 mr-1" />
+                              Edit
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                              onClick={() => handleDeleteMapel(m.id, m.nama)}
+                              title="Hapus Mata Pelajaran"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">Baca-saja</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card className="border-slate-200 shadow-sm">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 bg-slate-50/50 pb-4">
@@ -672,6 +832,84 @@ export function MapelJadwalManager({
                 </Button>
                 <Button type="submit" size="sm" disabled={guruModalSubmitting}>
                   {guruModalSubmitting ? "Menyimpan..." : "Simpan & Pilih"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit Mata Pelajaran */}
+      {openEditMapelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-blue-600" />
+                Edit Mata Pelajaran
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOpenEditMapelModal(false)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {editMapelError && (
+              <div className="mt-3">
+                <Alert variant="error">{editMapelError}</Alert>
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateMapel} className="space-y-3.5 mt-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="editMapelKode">Kode Mapel *</Label>
+                  <Input
+                    id="editMapelKode"
+                    value={editMapelKode}
+                    onChange={(e) => setEditMapelKode(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="editMapelJenjang">Jenjang *</Label>
+                  <SelectField
+                    id="editMapelJenjang"
+                    value={editMapelJenjang}
+                    onChange={(e) => setEditMapelJenjang(e.target.value)}
+                  >
+                    <option value="7">7</option>
+                    <option value="8">8</option>
+                    <option value="9">9</option>
+                  </SelectField>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="editMapelNama">Nama Mata Pelajaran *</Label>
+                <Input
+                  id="editMapelNama"
+                  value={editMapelNama}
+                  onChange={(e) => setEditMapelNama(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setOpenEditMapelModal(false)}
+                  disabled={editMapelSubmitting}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" size="sm" disabled={editMapelSubmitting}>
+                  {editMapelSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
                 </Button>
               </div>
             </form>
