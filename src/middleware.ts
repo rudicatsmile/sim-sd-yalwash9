@@ -23,10 +23,21 @@ const ROUTE_PREFIX_ROLE: Array<{ prefix: string; role: Peran }> = [
 ];
 
 function buildRedirect(req: NextRequest, pathname: string, nextParam?: string) {
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
-  const proto = req.headers.get("x-forwarded-proto") || req.nextUrl.protocol.replace(":", "") || "http";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
   const search = nextParam ? `?next=${encodeURIComponent(nextParam)}` : "";
-  return NextResponse.redirect(new URL(`${pathname}${search}`, `${proto}://${host}`));
+
+  if (appUrl) {
+    return NextResponse.redirect(new URL(`${pathname}${search}`, appUrl));
+  }
+
+  const url = req.nextUrl.clone();
+  url.pathname = pathname;
+  if (nextParam) {
+    url.searchParams.set("next", nextParam);
+  } else {
+    url.searchParams.delete("next");
+  }
+  return NextResponse.redirect(url);
 }
 
 export async function middleware(req: NextRequest) {

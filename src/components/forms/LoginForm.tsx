@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff } from "lucide-react";
@@ -15,7 +14,6 @@ import { Alert } from "@/components/ui/alert";
 type LoginValues = z.infer<typeof loginSchema>;
 
 export function LoginForm() {
-  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const {
@@ -41,8 +39,7 @@ export function LoginForm() {
       return;
     }
 
-    router.push(json.redirectTo || "/");
-    router.refresh();
+    window.location.href = json.redirectTo || "/";
   }
 
   return (

@@ -80,6 +80,15 @@ async function main() {
 
     // 2. Next.js Build
     log("2/5", "Build Next.js Standalone Production...");
+    const nextDir = path.join(ROOT_DIR, ".next");
+    if (fs.existsSync(nextDir)) {
+      log("CLEAN", "Membersihkan cache build sebelumnya (.next)...");
+      try {
+        fs.rmSync(nextDir, { recursive: true, force: true });
+      } catch {
+        console.warn("Peringatan: Gagal menghapus sebagian cache .next.");
+      }
+    }
     run("npm run build", "Next.js Build");
 
     if (!fs.existsSync(STANDALONE_DIR)) {
