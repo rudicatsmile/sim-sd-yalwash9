@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,6 +67,7 @@ export function MapelJadwalManager({
   const [kelasList, setKelasList] = useState(initialKelas);
   const [mapelList, setMapelList] = useState(initialMapel);
   const [jadwalList, setJadwalList] = useState(initialJadwal);
+  const [gurus, setGurus] = useState(guruList);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -75,6 +77,16 @@ export function MapelJadwalManager({
   const [kelasNama, setKelasNama] = useState("");
   const [kelasJenjang, setKelasJenjang] = useState("7");
   const [waliKelasId, setWaliKelasId] = useState("");
+
+  // Modal Tambah Guru Cepat
+  const [openGuruModal, setOpenGuruModal] = useState(false);
+  const [newGuruNama, setNewGuruNama] = useState("");
+  const [newGuruUsername, setNewGuruUsername] = useState("");
+  const [newGuruKontak, setNewGuruKontak] = useState("");
+  const [newGuruPassword, setNewGuruPassword] = useState("Password123!");
+  const [newGuruPeran, setNewGuruPeran] = useState<"GURU_KELAS" | "GURU_BIDANG">("GURU_KELAS");
+  const [guruModalError, setGuruModalError] = useState<string | null>(null);
+  const [guruModalSubmitting, setGuruModalSubmitting] = useState(false);
 
   // Form Mapel
   const [mapelKode, setMapelKode] = useState("");
@@ -195,7 +207,50 @@ export function MapelJadwalManager({
     await refreshAll();
   }
 
-  const waliOptions = guruList.filter((g) => g.peran === "GURU_KELAS");
+  async function handleCreateGuruCepat(e: React.FormEvent) {
+    e.preventDefault();
+    setGuruModalError(null);
+    setGuruModalSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nama: newGuruNama.trim(),
+          username: newGuruUsername.trim().toLowerCase(),
+          kontak: newGuruKontak.trim() || undefined,
+          password: newGuruPassword,
+          peran: newGuruPeran,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setGuruModalError(json.error || "Gagal menambahkan guru.");
+        return;
+      }
+
+      const createdUser = json.data;
+      setGurus((prev) => [...prev, createdUser]);
+
+      if (createdUser.peran === "GURU_KELAS") {
+        setWaliKelasId(createdUser.id);
+      } else {
+        setJGuruId(createdUser.id);
+      }
+
+      setSuccess(`Guru ${createdUser.nama} berhasil ditambahkan dan otomatis dipilih.`);
+      setNewGuruNama("");
+      setNewGuruUsername("");
+      setNewGuruKontak("");
+      setNewGuruPassword("Password123!");
+      setNewGuruPeran("GURU_KELAS");
+      setOpenGuruModal(false);
+    } finally {
+      setGuruModalSubmitting(false);
+    }
+  }
+
+  const waliOptions = gurus.filter((g) => g.peran === "GURU_KELAS");
 
   return (
     <div className="space-y-6">
@@ -239,7 +294,21 @@ export function MapelJadwalManager({
                 </div>
               </div>
               <div className="space-y-1">
-                <Label>Wali Kelas (Guru Kelas)</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Wali Kelas (Guru Kelas)</Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuruModalError(null);
+                      setNewGuruPeran("GURU_KELAS");
+                      setOpenGuruModal(true);
+                    }}
+                    className="text-xs text-blue-600 hover:text-blue-800 font-medium underline flex items-center gap-1"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Tambah Guru Baru
+                  </button>
+                </div>
                 <SelectField
                   value={waliKelasId}
                   onChange={(e) => setWaliKelasId(e.target.value)}
@@ -331,11 +400,25 @@ export function MapelJadwalManager({
               </SelectField>
             </div>
             <div className="space-y-1">
-              <Label>Guru Pengampu</Label>
+              <div className="flex items-center justify-between">
+                <Label>Guru Pengampu</Label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuruModalError(null);
+                    setNewGuruPeran("GURU_BIDANG");
+                    setOpenGuruModal(true);
+                  }}
+                  className="text-xs text-blue-600 hover:text-blue-800 font-medium underline flex items-center gap-1"
+                >
+                  <Plus className="h-3 w-3" />
+                  Tambah Guru
+                </button>
+              </div>
               <SelectField value={jGuruId} onChange={(e) => setJGuruId(e.target.value)}>
-                {guruList.map((g) => (
+                {gurus.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.nama}
+                    {g.nama} ({g.peran === "GURU_KELAS" ? "Guru Kelas" : "Guru Bidang"})
                   </option>
                 ))}
               </SelectField>
@@ -426,6 +509,115 @@ export function MapelJadwalManager({
           </div>
         </CardContent>
       </Card>
+
+      {/* Modal Tambah Guru Cepat */}
+      {openGuruModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <Plus className="h-5 w-5 text-blue-600" />
+                Tambah Guru Cepat
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOpenGuruModal(false)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {guruModalError && (
+              <div className="mt-3">
+                <Alert variant="error">{guruModalError}</Alert>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateGuruCepat} className="space-y-3.5 mt-4">
+              <div className="space-y-1">
+                <Label htmlFor="newGuruNama">Nama Lengkap Guru *</Label>
+                <Input
+                  id="newGuruNama"
+                  value={newGuruNama}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNewGuruNama(val);
+                    if (!newGuruUsername || newGuruUsername.startsWith("guru_")) {
+                      const clean = val
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]/g, "")
+                        .slice(0, 15);
+                      if (clean) setNewGuruUsername(`guru_${clean}`);
+                    }
+                  }}
+                  placeholder="Contoh: Ustadzah Fatimah, S.Pd"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="newGuruUsername">Username Login *</Label>
+                <Input
+                  id="newGuruUsername"
+                  value={newGuruUsername}
+                  onChange={(e) => setNewGuruUsername(e.target.value)}
+                  placeholder="Contoh: guru_fatimah"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="newGuruPeran">Peran Guru *</Label>
+                <SelectField
+                  id="newGuruPeran"
+                  value={newGuruPeran}
+                  onChange={(e) => setNewGuruPeran(e.target.value as "GURU_KELAS" | "GURU_BIDANG")}
+                >
+                  <option value="GURU_KELAS">Guru Kelas (Bisa Jadi Wali Kelas)</option>
+                  <option value="GURU_BIDANG">Guru Bidang (Guru Mata Pelajaran)</option>
+                </SelectField>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="newGuruKontak">Nomor HP / WhatsApp (Opsional)</Label>
+                <Input
+                  id="newGuruKontak"
+                  value={newGuruKontak}
+                  onChange={(e) => setNewGuruKontak(e.target.value)}
+                  placeholder="0812xxxxxxxx"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="newGuruPassword">Kata Sandi Awal</Label>
+                <Input
+                  id="newGuruPassword"
+                  value={newGuruPassword}
+                  onChange={(e) => setNewGuruPassword(e.target.value)}
+                  required
+                />
+                <p className="text-xs text-slate-500">Default terisi: Password123!</p>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setOpenGuruModal(false)}
+                  disabled={guruModalSubmitting}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" size="sm" disabled={guruModalSubmitting}>
+                  {guruModalSubmitting ? "Menyimpan..." : "Simpan & Pilih"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
