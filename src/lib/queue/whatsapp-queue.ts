@@ -2,6 +2,7 @@ import { Queue } from "bullmq";
 import IORedis from "ioredis";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeWhatsAppNumber } from "@/lib/whatsapp/adapter";
+import { getPublicSystemConfig } from "@/lib/config/system-config";
 
 export const WHATSAPP_QUEUE_NAME = "whatsapp-notifications";
 
@@ -120,6 +121,7 @@ export async function queueTaskNotifications(params: {
   let createdCount = 0;
   let queuedCount = 0;
   const tenggatLabel = params.tenggat.toLocaleString("id-ID");
+  const sysConfig = await getPublicSystemConfig();
 
   for (const rel of relasiList) {
     if (!rel.user.statusAktif) continue;
@@ -135,7 +137,7 @@ export async function queueTaskNotifications(params: {
         params.judul,
         tenggatLabel,
       ],
-      fallbackText: `[SMP Yalwash 9] ${
+      fallbackText: `[${sysConfig.waPrefix}] ${
         params.event === "CREATED" ? "Tugas Baru" : "Pembaruan Tugas"
       } untuk ${rel.siswa.nama} (${params.kelasNama} - ${params.mapelNama}): ${
         params.judul

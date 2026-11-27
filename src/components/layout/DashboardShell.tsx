@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { Peran } from "@prisma/client";
 import {
+  AlertTriangle,
   BookOpen,
   CalendarClock,
   Eye,
@@ -14,6 +15,7 @@ import {
   LogOut,
   Menu,
   School,
+  Settings,
   ShieldCheck,
   Users,
   Wallet,
@@ -22,6 +24,8 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useSystemConfig } from "@/components/providers/SystemConfigProvider";
+import { DEFAULT_LOGO_PATH, getThemePreset } from "@/lib/config/system-config";
 
 interface NavItem {
   href: string;
@@ -32,6 +36,11 @@ interface NavItem {
 const ROLE_MENUS: Record<Peran, NavItem[]> = {
   SUPER_ADMIN: [
     { href: "/super-admin", label: "Hub Super Admin", icon: <ShieldCheck className="h-4 w-4" /> },
+    {
+      href: "/super-admin/konfigurasi",
+      label: "Konfigurasi Sistem",
+      icon: <Settings className="h-4 w-4" />,
+    },
     { href: "/super-admin/audit-log", label: "AuditLog Sistem", icon: <FileText className="h-4 w-4" /> },
     { href: "/tu-umum/akun", label: "Kelola Akun & Wali", icon: <Users className="h-4 w-4" /> },
     { href: "/tu-umum/bobot-nilai", label: "Bobot & Kunci Nilai", icon: <BookOpen className="h-4 w-4" /> },
@@ -98,6 +107,8 @@ export function DashboardShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const sysConfig = useSystemConfig();
+  const theme = getThemePreset(sysConfig.warnaTema);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -110,16 +121,30 @@ export function DashboardShell({
     router.refresh();
   }
 
+  const handleLogoError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    if (!e.currentTarget.src.endsWith(DEFAULT_LOGO_PATH)) {
+      e.currentTarget.src = DEFAULT_LOGO_PATH;
+    }
+  };
+
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4 overflow-y-auto">
       <div className="space-y-5">
         <div className="flex items-center gap-2.5 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold">
-            SY
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 p-0.5 shadow-xs">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={sysConfig.logoUrl}
+              alt={`Logo ${sysConfig.namaSekolah}`}
+              onError={handleLogoError}
+              className="h-full w-full object-contain"
+            />
           </div>
-          <div>
-            <p className="text-sm font-bold text-slate-900 leading-tight">SMP Yalwash 9</p>
-            <p className="text-xs text-slate-500">Sistem Informasi Sekolah</p>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-900 leading-tight truncate">
+              {sysConfig.namaSekolah}
+            </p>
+            <p className="text-xs text-slate-500 truncate">{sysConfig.namaAplikasi}</p>
           </div>
         </div>
 
@@ -134,7 +159,7 @@ export function DashboardShell({
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    ? theme.sidebarActiveClass
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 )}
               >
@@ -168,11 +193,19 @@ export function DashboardShell({
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-slate-50">
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-700 text-white text-xs font-bold">
-            SY
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white border border-slate-200 p-0.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={sysConfig.logoUrl}
+              alt={`Logo ${sysConfig.namaSekolah}`}
+              onError={handleLogoError}
+              className="h-full w-full object-contain"
+            />
           </div>
-          <span className="text-sm font-semibold text-slate-900">SMP Yalwash 9</span>
+          <span className="text-sm font-semibold text-slate-900 truncate">
+            {sysConfig.namaSekolah}
+          </span>
         </div>
         <Button
           variant="ghost"
@@ -197,8 +230,42 @@ export function DashboardShell({
         <div className="sticky top-0 h-screen">{navContent}</div>
       </aside>
 
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
-        <div className="mx-auto max-w-6xl space-y-6">{children}</div>
+      <main className="flex-1 min-w-0 flex flex-col justify-between p-4 sm:p-6 lg:p-8">
+        <div className="mx-auto w-full max-w-6xl space-y-6">
+          {sysConfig.maintenanceMode && user.peran === "SUPER_ADMIN" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>
+                  <strong>Mode Pemeliharaan Aktif:</strong> Pengguna selain Super Admin sementara
+                  tidak dapat mengakses portal.
+                </span>
+              </div>
+              <Link
+                href="/super-admin/konfigurasi"
+                className="font-semibold underline hover:text-amber-700"
+              >
+                Kelola Pengaturan
+              </Link>
+            </div>
+          )}
+          {children}
+        </div>
+
+        <footer className="mx-auto mt-10 w-full max-w-6xl border-t border-slate-200 pt-4 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+          <span>{sysConfig.teksFooter}</span>
+          {(sysConfig.npsn || sysConfig.telepon || sysConfig.email) && (
+            <span className="text-slate-400">
+              {[
+                sysConfig.npsn ? `NPSN: ${sysConfig.npsn}` : "",
+                sysConfig.telepon,
+                sysConfig.email,
+              ]
+                .filter(Boolean)
+                .join(" • ")}
+            </span>
+          )}
+        </footer>
       </main>
     </div>
   );

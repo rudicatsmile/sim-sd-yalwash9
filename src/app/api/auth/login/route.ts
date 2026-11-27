@@ -11,6 +11,7 @@ import {
 import { getSessionCookieOptions, isRequestHttps, signSessionToken } from "@/lib/auth/session";
 import { ROLE_HOME_PATH } from "@/lib/rbac/guard";
 import { verifyCsrfOrigin } from "@/lib/auth/csrf";
+import { getPublicSystemConfig } from "@/lib/config/system-config";
 
 function getClientIp(req: NextRequest): string {
   const fwd = req.headers.get("x-forwarded-for");
@@ -80,6 +81,14 @@ export async function POST(req: NextRequest) {
   }
 
   await clearLoginAttempts(identifier);
+
+  const sysConfig = await getPublicSystemConfig();
+  if (sysConfig.maintenanceMode && user.peran !== "SUPER_ADMIN") {
+    return NextResponse.json(
+      { error: `Mode Pemeliharaan Aktif: ${sysConfig.maintenanceMessage}` },
+      { status: 503 }
+    );
+  }
 
   const token = await signSessionToken({
     userId: user.id,

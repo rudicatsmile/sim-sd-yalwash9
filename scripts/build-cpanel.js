@@ -80,6 +80,12 @@ async function main() {
       run("npx prisma generate", "Prisma Generate");
     } catch (e) {
       console.warn("Info: Prisma generate dilewati karena client sudah terpasang.");
+      try {
+        fs.copyFileSync(
+          path.join(ROOT_DIR, "prisma", "schema.prisma"),
+          path.join(ROOT_DIR, "node_modules", ".prisma", "client", "schema.prisma")
+        );
+      } catch {}
     }
 
     // 2. Next.js Build

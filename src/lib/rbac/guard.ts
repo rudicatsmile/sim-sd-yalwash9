@@ -5,6 +5,7 @@ import type { Peran, User } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
 import { verifyCsrfOrigin } from "@/lib/auth/csrf";
+import { getPublicSystemConfig } from "@/lib/config/system-config";
 
 export const ROLE_HOME_PATH: Record<Peran, string> = {
   SUPER_ADMIN: "/super-admin",
@@ -70,6 +71,10 @@ export async function requirePageRole(allowedRoles?: Peran[]): Promise<AuthUser>
     const hadSessionCookie = cookieStore.has(SESSION_COOKIE_NAME);
     redirect(hadSessionCookie ? "/login?next=session_expired" : "/login");
   }
+  const sysConfig = await getPublicSystemConfig();
+  if (sysConfig.maintenanceMode && user.peran !== "SUPER_ADMIN") {
+    redirect("/maintenance");
+  }
   if (allowedRoles && !allowedRoles.includes(user.peran)) {
     redirect(ROLE_HOME_PATH[user.peran]);
   }
@@ -129,6 +134,18 @@ export async function requireApiAuth(
         { status: 403 }
       ),
     };
+  }
+
+  if (user.peran !== "SUPER_ADMIN" && !req.nextUrl.pathname.startsWith("/api/auth/")) {
+    const sysConfig = await getPublicSystemConfig();
+    if (sysConfig.maintenanceMode) {
+      return {
+        error: NextResponse.json(
+          { error: sysConfig.maintenanceMessage },
+          { status: 503 }
+        ),
+      };
+    }
   }
 
   return { user };

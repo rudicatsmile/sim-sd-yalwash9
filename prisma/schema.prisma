@@ -120,6 +120,7 @@ model User {
   ujianTakhossus        UjianTakhossus[]             @relation("PengujiTakhossus")
   notifikasiDiterima    Notifikasi[]                 @relation("NotifikasiPenerima")
   notifikasiConfigUbah  NotifikasiConfig[]           @relation("NotifConfigUpdatedBy")
+  systemConfigUbah      SystemConfig[]               @relation("SystemConfigUpdatedBy")
 
   @@index([peran, statusAktif])
 }
@@ -652,4 +653,31 @@ model AuditLog {
 
   @@index([entitas, entitasId])
   @@index([userId, waktu])
+}
+
+model SystemConfig {
+  id                 String    @id @default(cuid())
+  namaAplikasi       String    @default("Sistem Informasi Sekolah") @db.VarChar(120)
+  namaSekolah        String    @default("SD Al Wathoniyah 9") @db.VarChar(120)
+  subjudul           String    @default("Jakarta Timur") @db.VarChar(160)
+  npsn               String?   @db.VarChar(32)
+  alamat             String?   @db.Text
+  telepon            String?   @db.VarChar(40)
+  email              String?   @db.VarChar(120)
+  website            String?   @db.VarChar(160)
+  teksFooter         String    @default("© 2026 SD Al Wathoniyah 9. Sistem Informasi Sekolah.") @db.VarChar(200)
+  waPrefix           String    @default("SD Al Wathoniyah 9") @db.VarChar(64)
+  warnaTema          String    @default("emerald") @db.VarChar(24)
+  maintenanceMode    Boolean   @default(false)
+  maintenanceMessage String    @default("Sistem sedang dalam pemeliharaan terjadwal. Silakan coba beberapa saat lagi.") @db.Text
+  logoData           String?   @db.LongText
+  logoMime           String?   @db.VarChar(64)
+  logoUpdatedAt      DateTime?
+  faviconData        String?   @db.LongText
+  faviconMime        String?   @db.VarChar(64)
+  faviconUpdatedAt   DateTime?
+  updatedById        String?
+  updatedAt          DateTime  @updatedAt
+
+  updatedBy User? @relation("SystemConfigUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 }

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 import { getWhatsAppAdapter, type WhatsAppAdapter } from "@/lib/whatsapp/adapter";
 import { getNotifikasiConfig } from "@/lib/queue/whatsapp-queue";
+import { getPublicSystemConfig } from "@/lib/config/system-config";
 
 /**
  * Memproses satu job pengiriman notifikasi WhatsApp secara idempoten dan mencatat
@@ -32,6 +33,7 @@ export async function processWhatsAppNotification(
   }
 
   const cfg = await getNotifikasiConfig();
+  const sysConfig = await getPublicSystemConfig();
   const nextAttempt = attemptNumber ?? notif.jumlahPercobaan + 1;
   const payload = notif.payloadJson as {
     templateName?: string;
@@ -43,7 +45,7 @@ export async function processWhatsAppNotification(
     to: notif.nomorTujuan,
     templateName: payload.templateName || cfg.waTemplateName,
     parameters: payload.parameters || [],
-    fallbackText: payload.fallbackText || "Informasi tugas sekolah SMP Yalwash 9.",
+    fallbackText: payload.fallbackText || `Informasi tugas sekolah ${sysConfig.namaSekolah}.`,
   });
 
   if (result.success) {

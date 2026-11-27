@@ -29,6 +29,12 @@ export default async function SuperAdminDashboardPage() {
 
   const adminModules = [
     {
+      title: "Konfigurasi Sistem & Branding",
+      desc: "Ubah logo sekolah, favicon, nama aplikasi, nama sekolah, profil kop, warna tema, dan mode pemeliharaan.",
+      href: "/super-admin/konfigurasi",
+      cta: "Konfigurasi Sistem",
+    },
+    {
       title: "Manajemen Akun & Relasi Wali",
       desc: "Buat, aktifkan/nonaktifkan, reset sandi seluruh peran termasuk Super Admin, dan kelola relasi wali-siswa.",
       href: "/tu-umum/akun",
