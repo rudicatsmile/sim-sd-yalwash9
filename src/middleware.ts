@@ -35,26 +35,26 @@ function buildRedirect(req: NextRequest, pathname: string, nextParam?: string) {
 
   // 2. Deteksi dari header reverse proxy Apache cPanel
   if (!baseUrl) {
-    const proto =
-      req.headers.get("x-forwarded-proto") ||
-      req.headers.get("x-forwarded-protocol") ||
-      (req.headers.get("x-forwarded-ssl") === "on" ? "https" : "") ||
-      "https";
-
-    const host =
+    const rawHost =
       req.headers.get("x-forwarded-host") ||
       req.headers.get("x-original-host") ||
       req.headers.get("host") ||
       "";
 
-    if (host && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")) {
-      baseUrl = `${proto}://${host}`;
+    // PENTING: Bersihkan port internal (misal :3000, :3001) agar browser tidak diarahkan ke port yang diblokir firewall
+    const cleanHost = rawHost.split(":")[0].trim();
+
+    if (cleanHost && !cleanHost.startsWith("localhost") && !cleanHost.startsWith("127.0.0.1")) {
+      baseUrl = `https://${cleanHost}`;
     }
   }
 
-  // 3. Fallback domain production sekolah
+  // 3. Fallback domain production sekolah (selalu HTTPS dan tanpa port internal)
   if (!baseUrl) {
-    baseUrl = "https://portal-sd.yalwash9.org";
+    baseUrl =
+      process.env.NODE_ENV === "production"
+        ? "https://portal-sd.yalwash9.org"
+        : "http://localhost:3000";
   }
 
   return NextResponse.redirect(new URL(`${pathname}${search}`, baseUrl));
@@ -77,7 +77,9 @@ export async function middleware(req: NextRequest) {
   const session = await verifySessionToken(token);
 
   if (pathname === "/login") {
-    if (session) {
+    // Jika ada parameter next atau penanda sesi berakhir, jangan auto-redirect ke dashboard
+    const hasNext = req.nextUrl.searchParams.has("next");
+    if (session && !hasNext) {
       return buildRedirect(req, ROLE_HOME[session.peran]);
     }
     return NextResponse.next();

@@ -17,9 +17,13 @@ function log(step, msg) {
   console.log(`\x1b[36m[${step}]\x1b[0m ${msg}`);
 }
 
-function run(command, desc) {
+function run(command, desc, extraEnv = {}) {
   log("RUN", `${desc} (${command})`);
-  execSync(command, { cwd: ROOT_DIR, stdio: "inherit" });
+  execSync(command, {
+    cwd: ROOT_DIR,
+    stdio: "inherit",
+    env: { ...process.env, ...extraEnv },
+  });
 }
 
 function copyRecursiveSync(src, dest) {
@@ -84,12 +88,19 @@ async function main() {
     if (fs.existsSync(nextDir)) {
       log("CLEAN", "Membersihkan cache build sebelumnya (.next)...");
       try {
-        fs.rmSync(nextDir, { recursive: true, force: true });
+        fs.rmSync(nextDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       } catch {
-        console.warn("Peringatan: Gagal menghapus sebagian cache .next.");
+        try {
+          execSync("powershell -Command Remove-Item -Recurse -Force .next -ErrorAction SilentlyContinue", { cwd: ROOT_DIR });
+        } catch {
+          console.warn("Peringatan: Gagal menghapus sebagian cache .next.");
+        }
       }
     }
-    run("npm run build", "Next.js Build");
+    run("npm run build", "Next.js Build", {
+      NODE_ENV: "production",
+      NEXT_PUBLIC_APP_URL: "https://portal-sd.yalwash9.org",
+    });
 
     if (!fs.existsSync(STANDALONE_DIR)) {
       throw new Error(

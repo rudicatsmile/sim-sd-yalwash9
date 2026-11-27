@@ -10,14 +10,23 @@ export function verifyCsrfOrigin(req: NextRequest): boolean {
     return true;
   }
 
-  const host = req.headers.get("host");
+  const hostHeader =
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("x-original-host") ||
+    req.headers.get("host") ||
+    "";
+  const expectedHost = hostHeader.split(":")[0].trim().toLowerCase();
+
   const origin = req.headers.get("origin");
   const referer = req.headers.get("referer");
 
   if (origin) {
     try {
-      const originHost = new URL(origin).host;
-      return Boolean(host && originHost === host);
+      const originHost = new URL(origin).hostname.toLowerCase();
+      if (expectedHost && originHost === expectedHost) return true;
+      if (originHost === "portal-sd.yalwash9.org") return true;
+      if (originHost === "localhost" || originHost === "127.0.0.1") return true;
+      return false;
     } catch {
       return false;
     }
@@ -25,8 +34,11 @@ export function verifyCsrfOrigin(req: NextRequest): boolean {
 
   if (referer) {
     try {
-      const refererHost = new URL(referer).host;
-      return Boolean(host && refererHost === host);
+      const refererHost = new URL(referer).hostname.toLowerCase();
+      if (expectedHost && refererHost === expectedHost) return true;
+      if (refererHost === "portal-sd.yalwash9.org") return true;
+      if (refererHost === "localhost" || refererHost === "127.0.0.1") return true;
+      return false;
     } catch {
       return false;
     }

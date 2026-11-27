@@ -37,27 +37,32 @@ export async function getSessionUserFromCookies(): Promise<AuthUser | null> {
   const payload = await verifySessionToken(token);
   if (!payload) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: payload.userId },
-    select: {
-      id: true,
-      username: true,
-      nama: true,
-      kontak: true,
-      peran: true,
-      statusAktif: true,
-      waConsent: true,
-    },
-  });
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: {
+        id: true,
+        username: true,
+        nama: true,
+        kontak: true,
+        peran: true,
+        statusAktif: true,
+        waConsent: true,
+      },
+    });
 
-  if (!user || !user.statusAktif) return null;
-  return user;
+    if (!user || !user.statusAktif) return null;
+    return user;
+  } catch (error) {
+    console.error("[AUTH] Gagal memverifikasi user sesi di database:", error);
+    return null;
+  }
 }
 
 export async function requirePageRole(allowedRoles?: Peran[]): Promise<AuthUser> {
   const user = await getSessionUserFromCookies();
   if (!user) {
-    redirect("/login");
+    redirect("/login?next=session_expired");
   }
   if (allowedRoles && !allowedRoles.includes(user.peran)) {
     redirect(ROLE_HOME_PATH[user.peran]);
