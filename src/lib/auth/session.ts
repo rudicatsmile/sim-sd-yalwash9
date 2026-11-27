@@ -98,14 +98,11 @@ export async function verifySessionToken(token: string | undefined): Promise<Ses
 }
 
 export function getSessionCookieOptions() {
-  const isHttps =
-    process.env.NODE_ENV === "production" ||
-    (process.env.NEXT_PUBLIC_APP_URL ?? "").startsWith("https://");
   return {
     name: SESSION_COOKIE_NAME,
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: isHttps,
+    secure: true,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   };

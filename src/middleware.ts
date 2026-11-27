@@ -22,42 +22,31 @@ const ROUTE_PREFIX_ROLE: Array<{ prefix: string; role: Peran }> = [
   { prefix: "/orang-tua", role: "ORANG_TUA" },
 ];
 
+const PRODUCTION_ORIGIN = "https://portal-sd.yalwash9.org";
+
 function buildRedirect(req: NextRequest, pathname: string, nextParam?: string) {
   const search = nextParam ? `?next=${encodeURIComponent(nextParam)}` : "";
 
-  // 1. Cek konfigurasi domain dari environment
-  let baseUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
-
-  // Abaikan jika masih bernilai localhost
-  if (baseUrl && (baseUrl.includes("localhost") || baseUrl.includes("127.0.0.1"))) {
-    baseUrl = undefined;
+  // SELALU gunakan origin resmi sekolah portal-sd.yalwash9.org
+  // Jika client mengakses dari domain lain yang sah melalui proxy, gunakan domain tersebut
+  let origin = PRODUCTION_ORIGIN;
+  const rawHost =
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("x-original-host") ||
+    req.headers.get("host") ||
+    "";
+  const cleanHost = rawHost.split(":")[0].trim();
+  if (
+    cleanHost &&
+    cleanHost !== "localhost" &&
+    cleanHost !== "127.0.0.1" &&
+    !cleanHost.startsWith("127.") &&
+    !cleanHost.startsWith("192.168.")
+  ) {
+    origin = `https://${cleanHost}`;
   }
 
-  // 2. Deteksi dari header reverse proxy Apache cPanel
-  if (!baseUrl) {
-    const rawHost =
-      req.headers.get("x-forwarded-host") ||
-      req.headers.get("x-original-host") ||
-      req.headers.get("host") ||
-      "";
-
-    // PENTING: Bersihkan port internal (misal :3000, :3001) agar browser tidak diarahkan ke port yang diblokir firewall
-    const cleanHost = rawHost.split(":")[0].trim();
-
-    if (cleanHost && !cleanHost.startsWith("localhost") && !cleanHost.startsWith("127.0.0.1")) {
-      baseUrl = `https://${cleanHost}`;
-    }
-  }
-
-  // 3. Fallback domain production sekolah (selalu HTTPS dan tanpa port internal)
-  if (!baseUrl) {
-    baseUrl =
-      process.env.NODE_ENV === "production"
-        ? "https://portal-sd.yalwash9.org"
-        : "http://localhost:3000";
-  }
-
-  return NextResponse.redirect(new URL(`${pathname}${search}`, baseUrl));
+  return NextResponse.redirect(new URL(`${pathname}${search}`, origin));
 }
 
 export async function middleware(req: NextRequest) {

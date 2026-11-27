@@ -97,10 +97,36 @@ async function main() {
         }
       }
     }
-    run("npm run build", "Next.js Build", {
-      NODE_ENV: "production",
-      NEXT_PUBLIC_APP_URL: "https://portal-sd.yalwash9.org",
-    });
+
+    // Siapkan .env produksi sementara agar Webpack meng-inline domain resmi HTTPS
+    const envFile = path.join(ROOT_DIR, ".env");
+    const envBackup = path.join(ROOT_DIR, ".env.local.backup");
+    let hasEnvBackup = false;
+    if (fs.existsSync(envFile)) {
+      fs.copyFileSync(envFile, envBackup);
+      hasEnvBackup = true;
+      let envContent = fs.readFileSync(envFile, "utf8");
+      envContent = envContent.replace(/NEXT_PUBLIC_APP_URL=.*/g, 'NEXT_PUBLIC_APP_URL="https://portal-sd.yalwash9.org"');
+      if (!envContent.includes("NODE_ENV")) {
+        envContent += '\nNODE_ENV="production"\n';
+      } else {
+        envContent = envContent.replace(/NODE_ENV=.*/g, 'NODE_ENV="production"');
+      }
+      fs.writeFileSync(envFile, envContent, "utf8");
+    }
+
+    try {
+      run("npm run build", "Next.js Build", {
+        NODE_ENV: "production",
+        NEXT_PUBLIC_APP_URL: "https://portal-sd.yalwash9.org",
+      });
+    } finally {
+      // Kembalikan .env lokal
+      if (hasEnvBackup && fs.existsSync(envBackup)) {
+        fs.copyFileSync(envBackup, envFile);
+        fs.unlinkSync(envBackup);
+      }
+    }
 
     if (!fs.existsSync(STANDALONE_DIR)) {
       throw new Error(
@@ -166,6 +192,39 @@ async function main() {
     const ecosystemSrc = path.join(ROOT_DIR, "ecosystem.config.js");
     if (fs.existsSync(ecosystemSrc)) {
       fs.copyFileSync(ecosystemSrc, path.join(STANDALONE_DIR, "ecosystem.config.js"));
+    }
+
+    // Suntikkan .env loader otomatis ke server.js standalone agar Phusion Passenger memuat .env
+    const standaloneServerJs = path.join(STANDALONE_DIR, "server.js");
+    if (fs.existsSync(standaloneServerJs)) {
+      const originalServerContent = fs.readFileSync(standaloneServerJs, "utf8");
+      const envLoaderCode = `// [CPANEL ENV LOADER] Membaca .env otomatis saat startup Phusion Passenger
+try {
+  const _fs = require('fs');
+  const _path = require('path');
+  const _envFile = _path.join(__dirname, '.env');
+  if (_fs.existsSync(_envFile)) {
+    const _lines = _fs.readFileSync(_envFile, 'utf8').split(/\\r?\\n/);
+    for (const _l of _lines) {
+      const _t = _l.trim();
+      if (_t && !_t.startsWith('#') && _t.includes('=')) {
+        const _idx = _t.indexOf('=');
+        const _k = _t.slice(0, _idx).trim();
+        let _v = _t.slice(_idx + 1).trim();
+        if ((_v.startsWith('"') && _v.endsWith('"')) || (_v.startsWith("'") && _v.endsWith("'"))) {
+          _v = _v.slice(1, -1);
+        }
+        if (!process.env[_k]) {
+          process.env[_k] = _v;
+        }
+      }
+    }
+  }
+} catch (_e) {
+  console.warn('Warning: Gagal parsing .env di server.js:', _e.message);
+}\n\n`;
+      fs.writeFileSync(standaloneServerJs, envLoaderCode + originalServerContent, "utf8");
+      log("PATCH", "Berhasil menyematkan .env loader otomatis ke server.js standalone.");
     }
 
     // 5. Kompresi ke ZIP
