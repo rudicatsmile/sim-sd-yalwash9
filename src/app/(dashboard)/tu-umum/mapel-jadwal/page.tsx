@@ -9,7 +9,10 @@ export default async function TuMapelJadwalPage() {
   const [tahunList, kelasList, mapelList, jadwalList, guruList] = await Promise.all([
     prisma.tahunAjaran.findMany({ orderBy: [{ isAktif: "desc" }, { nama: "desc" }] }),
     prisma.kelas.findMany({
-      include: { waliKelas: { select: { id: true, nama: true } } },
+      include: {
+        waliKelas: { select: { id: true, nama: true } },
+        _count: { select: { siswa: true } },
+      },
       orderBy: [{ jenjang: "asc" }, { nama: "asc" }],
     }),
     prisma.mataPelajaran.findMany({ orderBy: [{ jenjang: "asc" }, { nama: "asc" }] }),

@@ -50,8 +50,45 @@ export async function PATCH(
     include: {
       tahunAjaran: { select: { id: true, nama: true, semester: true } },
       waliKelas: { select: { id: true, nama: true } },
+      _count: { select: { siswa: true } },
     },
   });
 
   return NextResponse.json({ data: updated });
+}
+
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  if ("error" in auth) return auth.error;
+
+  const { id } = await context.params;
+  const existing = await prisma.kelas.findUnique({
+    where: { id },
+    include: {
+      _count: { select: { siswa: true, jadwalMapel: true } },
+    },
+  });
+  if (!existing) {
+    return NextResponse.json({ error: "Kelas tidak ditemukan." }, { status: 404 });
+  }
+
+  if (existing._count.siswa > 0) {
+    return NextResponse.json(
+      { error: `Kelas tidak dapat dihapus karena masih memiliki ${existing._count.siswa} siswa terdaftar.` },
+      { status: 409 }
+    );
+  }
+
+  if (existing._count.jadwalMapel > 0) {
+    return NextResponse.json(
+      { error: `Kelas tidak dapat dihapus karena masih digunakan pada ${existing._count.jadwalMapel} jadwal pelajaran.` },
+      { status: 409 }
+    );
+  }
+
+  await prisma.kelas.delete({ where: { id } });
+  return NextResponse.json({ success: true, message: "Kelas berhasil dihapus." });
 }
