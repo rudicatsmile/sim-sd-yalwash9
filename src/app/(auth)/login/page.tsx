@@ -23,9 +23,9 @@ export default async function LoginPage() {
         <Card>
           <CardHeader>
             <CardTitle>Masuk ke Akun</CardTitle>
-            <CardDescription>
+            {/* <CardDescription>
               Gunakan username dan kata sandi yang diberikan oleh Admin TU.
-            </CardDescription>
+            </CardDescription> */}
           </CardHeader>
           <CardContent>
             <LoginForm />
