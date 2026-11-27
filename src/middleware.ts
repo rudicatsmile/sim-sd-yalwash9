@@ -23,21 +23,41 @@ const ROUTE_PREFIX_ROLE: Array<{ prefix: string; role: Peran }> = [
 ];
 
 function buildRedirect(req: NextRequest, pathname: string, nextParam?: string) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
   const search = nextParam ? `?next=${encodeURIComponent(nextParam)}` : "";
 
-  if (appUrl) {
-    return NextResponse.redirect(new URL(`${pathname}${search}`, appUrl));
+  // 1. Cek konfigurasi domain dari environment
+  let baseUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+
+  // Abaikan jika masih bernilai localhost
+  if (baseUrl && (baseUrl.includes("localhost") || baseUrl.includes("127.0.0.1"))) {
+    baseUrl = undefined;
   }
 
-  const url = req.nextUrl.clone();
-  url.pathname = pathname;
-  if (nextParam) {
-    url.searchParams.set("next", nextParam);
-  } else {
-    url.searchParams.delete("next");
+  // 2. Deteksi dari header reverse proxy Apache cPanel
+  if (!baseUrl) {
+    const proto =
+      req.headers.get("x-forwarded-proto") ||
+      req.headers.get("x-forwarded-protocol") ||
+      (req.headers.get("x-forwarded-ssl") === "on" ? "https" : "") ||
+      "https";
+
+    const host =
+      req.headers.get("x-forwarded-host") ||
+      req.headers.get("x-original-host") ||
+      req.headers.get("host") ||
+      "";
+
+    if (host && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")) {
+      baseUrl = `${proto}://${host}`;
+    }
   }
-  return NextResponse.redirect(url);
+
+  // 3. Fallback domain production sekolah
+  if (!baseUrl) {
+    baseUrl = "https://portal-sd.yalwash9.org";
+  }
+
+  return NextResponse.redirect(new URL(`${pathname}${search}`, baseUrl));
 }
 
 export async function middleware(req: NextRequest) {
