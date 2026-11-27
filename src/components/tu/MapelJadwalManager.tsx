@@ -373,78 +373,138 @@ export function MapelJadwalManager({
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Tambah Jadwal Mapel Anti-Bentrok (FR-TU-02)</CardTitle>
+      <Card className="border-slate-200 shadow-sm">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 bg-slate-50/50 pb-4">
+          <div>
+            <CardTitle className="text-base font-semibold text-slate-900">
+              Tambah Jadwal Mapel Anti-Bentrok (FR-TU-02)
+            </CardTitle>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Tentukan kelas, mata pelajaran, guru pengampu, serta slot hari dan jam mengajar.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setGuruModalError(null);
+              setNewGuruPeran("GURU_BIDANG");
+              setOpenGuruModal(true);
+            }}
+            className="text-xs text-blue-600 border-blue-200 hover:bg-blue-50 hover:text-blue-700 h-8 self-start sm:self-auto"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            Tambah Guru Baru
+          </Button>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handleCreateJadwal} className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="space-y-1">
-              <Label>Kelas</Label>
-              <SelectField value={jKelasId} onChange={(e) => setJKelasId(e.target.value)}>
-                {kelasList.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.nama}
-                  </option>
-                ))}
-              </SelectField>
-            </div>
-            <div className="space-y-1">
-              <Label>Mata Pelajaran</Label>
-              <SelectField value={jMapelId} onChange={(e) => setJMapelId(e.target.value)}>
-                {mapelList.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nama} ({m.jenjang})
-                  </option>
-                ))}
-              </SelectField>
-            </div>
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <Label>Guru Pengampu</Label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGuruModalError(null);
-                    setNewGuruPeran("GURU_BIDANG");
-                    setOpenGuruModal(true);
-                  }}
-                  className="text-xs text-blue-600 hover:text-blue-800 font-medium underline flex items-center gap-1"
-                >
-                  <Plus className="h-3 w-3" />
-                  Tambah Guru
-                </button>
+        <CardContent className="p-5">
+          <form onSubmit={handleCreateJadwal} className="space-y-4">
+            {/* Baris 1: Informasi Akademik */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="jKelasId" className="text-xs font-semibold text-slate-700">
+                  Kelas *
+                </Label>
+                <SelectField id="jKelasId" value={jKelasId} onChange={(e) => setJKelasId(e.target.value)}>
+                  {kelasList.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      Kelas {k.nama} (Jenjang {k.jenjang})
+                    </option>
+                  ))}
+                </SelectField>
               </div>
-              <SelectField value={jGuruId} onChange={(e) => setJGuruId(e.target.value)}>
-                {gurus.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.nama} ({g.peran === "GURU_KELAS" ? "Guru Kelas" : "Guru Bidang"})
-                  </option>
-                ))}
-              </SelectField>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="jMapelId" className="text-xs font-semibold text-slate-700">
+                  Mata Pelajaran *
+                </Label>
+                <SelectField id="jMapelId" value={jMapelId} onChange={(e) => setJMapelId(e.target.value)}>
+                  {mapelList.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nama} ({m.kode} - Jenjang {m.jenjang})
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between h-4">
+                  <Label htmlFor="jGuruId" className="text-xs font-semibold text-slate-700">
+                    Guru Pengampu *
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuruModalError(null);
+                      setNewGuruPeran("GURU_BIDANG");
+                      setOpenGuruModal(true);
+                    }}
+                    className="text-[11px] text-blue-600 hover:text-blue-800 font-medium underline flex items-center gap-0.5"
+                    title="Tambah akun guru baru"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Guru Baru
+                  </button>
+                </div>
+                <SelectField id="jGuruId" value={jGuruId} onChange={(e) => setJGuruId(e.target.value)}>
+                  {gurus.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.nama} — {g.peran === "GURU_KELAS" ? "Guru Kelas" : "Guru Bidang"}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label>Hari</Label>
-              <SelectField value={jHari} onChange={(e) => setJHari(e.target.value)}>
-                {["SENIN", "SELASA", "RABU", "KAMIS", "JUMAT", "SABTU"].map((h) => (
-                  <option key={h} value={h}>
-                    {h}
-                  </option>
-                ))}
-              </SelectField>
-            </div>
-            <div className="space-y-1">
-              <Label>Jam Mulai</Label>
-              <Input type="time" value={jMulai} onChange={(e) => setJMulai(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Jam Selesai</Label>
-              <Input type="time" value={jSelesai} onChange={(e) => setJSelesai(e.target.value)} />
-            </div>
-            <div className="sm:col-span-3 lg:col-span-6 flex justify-end">
-              <Button type="submit" size="sm">
-                Simpan Jadwal
-              </Button>
+
+            {/* Baris 2: Pengaturan Waktu & Aksi */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end pt-1">
+              <div className="space-y-1.5">
+                <Label htmlFor="jHari" className="text-xs font-semibold text-slate-700">
+                  Hari Mengajar *
+                </Label>
+                <SelectField id="jHari" value={jHari} onChange={(e) => setJHari(e.target.value)}>
+                  {["SENIN", "SELASA", "RABU", "KAMIS", "JUMAT", "SABTU"].map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="jMulai" className="text-xs font-semibold text-slate-700">
+                  Jam Mulai *
+                </Label>
+                <Input
+                  id="jMulai"
+                  type="time"
+                  value={jMulai}
+                  onChange={(e) => setJMulai(e.target.value)}
+                  className="h-10"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="jSelesai" className="text-xs font-semibold text-slate-700">
+                  Jam Selesai *
+                </Label>
+                <Input
+                  id="jSelesai"
+                  type="time"
+                  value={jSelesai}
+                  onChange={(e) => setJSelesai(e.target.value)}
+                  className="h-10"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Button type="submit" size="default" className="w-full h-10 font-medium shadow-sm">
+                  Simpan Jadwal
+                </Button>
+              </div>
             </div>
           </form>
         </CardContent>
