@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
+import { Plus, Upload, Pencil, Trash2, X, Search, Users, GraduationCap, FileSpreadsheet } from "lucide-react";
 import { siswaSchema } from "@/lib/validators/fase1";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,17 +55,27 @@ export function SiswaManager({
 }) {
   const [siswaList, setSiswaList] = useState<SiswaRow[]>(initialSiswa);
   const [search, setSearch] = useState("");
+  const [filterKelas, setFilterKelas] = useState("ALL");
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Modal States
+  const [openCreateModal, setOpenCreateModal] = useState(false);
+  const [openEditModal, setOpenEditModal] = useState(false);
+  const [editSiswaId, setEditSiswaId] = useState<string | null>(null);
+  const [openImportModal, setOpenImportModal] = useState(false);
+
+  // Import State
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [importReport, setImportReport] = useState<ImportReport | null>(null);
 
+  // Create Form Hook
   const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
+    register: registerCreate,
+    handleSubmit: handleSubmitCreate,
+    reset: resetCreate,
+    formState: { errors: createErrors, isSubmitting: isSubmittingCreate },
   } = useForm<SiswaFormValues>({
     resolver: zodResolver(siswaSchema),
     mode: "onChange",
@@ -72,6 +83,17 @@ export function SiswaManager({
       jenisKelamin: "L",
       kelasId: "",
     },
+  });
+
+  // Edit Form Hook
+  const {
+    register: registerEdit,
+    handleSubmit: handleSubmitEdit,
+    reset: resetEdit,
+    formState: { errors: editErrors, isSubmitting: isSubmittingEdit },
+  } = useForm<SiswaFormValues>({
+    resolver: zodResolver(siswaSchema),
+    mode: "onChange",
   });
 
   async function refreshSiswa() {
@@ -98,8 +120,69 @@ export function SiswaManager({
       setServerError(json.error || "Gagal menyimpan data siswa.");
       return;
     }
-    setSuccessMsg(`Siswa ${json.data.nama} berhasil ditambahkan.`);
-    reset({ jenisKelamin: "L", kelasId: "" });
+    setSuccessMsg(`Siswa "${json.data.nama}" berhasil ditambahkan.`);
+    resetCreate({ jenisKelamin: "L", kelasId: "" });
+    setOpenCreateModal(false);
+    await refreshSiswa();
+  }
+
+  function startEditSiswa(s: SiswaRow) {
+    setEditSiswaId(s.id);
+    resetEdit({
+      nis: s.nis,
+      nisn: s.nisn,
+      nama: s.nama,
+      jenisKelamin: s.jenisKelamin,
+      tempatLahir: s.tempatLahir,
+      tanggalLahir: s.tanggalLahir.slice(0, 10),
+      alamat: s.alamat,
+      namaAyah: s.namaAyah,
+      namaIbu: s.namaIbu,
+      kelasId: s.kelasId ?? "",
+    });
+    setServerError(null);
+    setOpenEditModal(true);
+  }
+
+  async function onUpdateSiswa(values: SiswaFormValues) {
+    if (!editSiswaId) return;
+    setServerError(null);
+    setSuccessMsg(null);
+    const res = await fetch(`/api/siswa/${editSiswaId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...values,
+        kelasId: values.kelasId || null,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setServerError(json.error || "Gagal memperbarui data siswa.");
+      return;
+    }
+    setSuccessMsg(`Data siswa "${json.data.nama}" berhasil diperbarui.`);
+    setOpenEditModal(false);
+    await refreshSiswa();
+  }
+
+  async function onDeleteSiswa(id: string, nama: string) {
+    if (
+      !window.confirm(
+        `Yakin ingin menghapus data siswa "${nama}"?\n\nPerhatian: Siswa yang sudah memiliki riwayat nilai, absensi, atau keuangan tidak dapat dihapus demi integritas data sekolah.`
+      )
+    ) {
+      return;
+    }
+    setServerError(null);
+    setSuccessMsg(null);
+    const res = await fetch(`/api/siswa/${id}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setServerError(json.error || "Gagal menghapus data siswa.");
+      return;
+    }
+    setSuccessMsg(`Siswa "${nama}" berhasil dihapus.`);
     await refreshSiswa();
   }
 
@@ -137,214 +220,188 @@ export function SiswaManager({
   }
 
   const filtered = siswaList.filter((s) => {
+    const matchKelas =
+      filterKelas === "ALL"
+        ? true
+        : filterKelas === "NONE"
+        ? !s.kelasId
+        : s.kelasId === filterKelas;
+
     const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
+    if (!q) return matchKelas;
+
+    const matchQuery =
       s.nama.toLowerCase().includes(q) ||
       s.nis.toLowerCase().includes(q) ||
-      s.nisn.toLowerCase().includes(q)
-    );
+      s.nisn.toLowerCase().includes(q);
+
+    return matchKelas && matchQuery;
   });
 
   return (
     <div className="space-y-6">
       {readOnly && (
         <Alert variant="info">
-          Mode Pantau Super Admin (Baca-Saja): menampilkan data master siswa tanpa aksi tambah/impor.
+          Mode Pantau Super Admin (Baca-Saja): menampilkan data master siswa tanpa opsi ubah, tambah, atau hapus.
         </Alert>
       )}
       {serverError && <Alert variant="error">{serverError}</Alert>}
       {successMsg && <Alert variant="success">{successMsg}</Alert>}
 
-      {!readOnly && (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Tambah Data Siswa Baru (FR-TU-01)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit(onCreateSiswa)} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
-              <div className="space-y-1">
-                <Label htmlFor="nis">NIS *</Label>
-                <Input id="nis" placeholder="Contoh: 2026001" {...register("nis")} />
-                {errors.nis && <p className="text-xs text-red-600">{errors.nis.message}</p>}
-              </div>
+      {/* Card Utama: Daftar Master Siswa */}
+      <Card className="border-slate-200 shadow-sm">
+        <CardHeader className="flex flex-col gap-4 border-b border-slate-100 bg-slate-50/50 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-blue-600" />
+            <div>
+              <CardTitle className="text-base font-semibold text-slate-900">
+                Daftar Master Siswa ({filtered.length} dari {siswaList.length})
+              </CardTitle>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Kelola data profil siswa, nomor induk, penempatan kelas, dan data orang tua.
+              </p>
+            </div>
+          </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="nisn">NISN *</Label>
-                <Input id="nisn" placeholder="Contoh: 0091234567" {...register("nisn")} />
-                {errors.nisn && <p className="text-xs text-red-600">{errors.nisn.message}</p>}
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="nama">Nama Lengkap *</Label>
-                <Input id="nama" placeholder="Nama lengkap siswa" {...register("nama")} />
-                {errors.nama && <p className="text-xs text-red-600">{errors.nama.message}</p>}
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="jenisKelamin">Jenis Kelamin *</Label>
-                <SelectField id="jenisKelamin" {...register("jenisKelamin")}>
-                  <option value="L">Laki-laki (L)</option>
-                  <option value="P">Perempuan (P)</option>
-                </SelectField>
-                {errors.jenisKelamin && (
-                  <p className="text-xs text-red-600">{errors.jenisKelamin.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="kelasId">Kelas</Label>
-                <SelectField id="kelasId" {...register("kelasId")}>
-                  <option value="">-- Pilih Kelas --</option>
-                  {kelasList.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.nama} (Jenjang {k.jenjang})
-                    </option>
-                  ))}
-                </SelectField>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="tempatLahir">Tempat Lahir *</Label>
-                <Input id="tempatLahir" placeholder="Kota/Kabupaten" {...register("tempatLahir")} />
-                {errors.tempatLahir && (
-                  <p className="text-xs text-red-600">{errors.tempatLahir.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="tanggalLahir">Tanggal Lahir *</Label>
-                <Input id="tanggalLahir" type="date" {...register("tanggalLahir")} />
-                {errors.tanggalLahir && (
-                  <p className="text-xs text-red-600">{errors.tanggalLahir.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="namaAyah">Nama Ayah *</Label>
-                <Input id="namaAyah" {...register("namaAyah")} />
-                {errors.namaAyah && (
-                  <p className="text-xs text-red-600">{errors.namaAyah.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="namaIbu">Nama Ibu *</Label>
-                <Input id="namaIbu" {...register("namaIbu")} />
-                {errors.namaIbu && (
-                  <p className="text-xs text-red-600">{errors.namaIbu.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="alamat">Alamat Lengkap *</Label>
-                <Input id="alamat" {...register("alamat")} />
-                {errors.alamat && <p className="text-xs text-red-600">{errors.alamat.message}</p>}
-              </div>
-
-              <div className="sm:col-span-2 flex justify-end">
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Menyimpan..." : "Simpan Siswa"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Impor Data CSV / Excel (FR-TU-05)</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Kolom wajib pada baris header:{" "}
-              <code className="bg-slate-100 px-1 rounded">
-                nis, nisn, nama, jenis_kelamin, tempat_lahir, tanggal_lahir, alamat, nama_ayah, nama_ibu, kelas
-              </code>
-              . Format tanggal: YYYY-MM-DD.
-            </p>
-            <form onSubmit={handleImport} className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1 sm:w-60">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <Input
-                type="file"
-                accept=".csv,.xlsx"
-                onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+                className="h-8 pl-8 text-xs"
+                placeholder="Cari nama, NIS, atau NISN..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
-              <Button type="submit" className="w-full" variant="outline" disabled={importing}>
-                {importing ? "Memproses Impor..." : "Unggah & Impor Siswa"}
-              </Button>
-            </form>
+            </div>
 
-            {importReport && (
-              <div className="space-y-2 border-t pt-3">
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <Badge variant="success">Berhasil: {importReport.berhasilCount}</Badge>
-                  <Badge variant={importReport.gagalCount > 0 ? "danger" : "secondary"}>
-                    Gagal: {importReport.gagalCount}
-                  </Badge>
-                </div>
-                {importReport.barisGagal.length > 0 && (
-                  <div className="max-h-48 overflow-auto rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800 space-y-1">
-                    {importReport.barisGagal.map((g, idx) => (
-                      <p key={idx}>
-                        <strong>Baris {g.baris}</strong> ({g.nis || "-"} / {g.nama || "-"}): {g.alasan}
-                      </p>
-                    ))}
-                  </div>
-                )}
-              </div>
+            <SelectField
+              value={filterKelas}
+              onChange={(e) => setFilterKelas(e.target.value)}
+              className="h-8 text-xs w-36"
+            >
+              <option value="ALL">Semua Kelas</option>
+              <option value="NONE">Belum Masuk Kelas</option>
+              {kelasList.map((k) => (
+                <option key={k.id} value={k.id}>
+                  Kelas {k.nama}
+                </option>
+              ))}
+            </SelectField>
+
+            {!readOnly && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setImportReport(null);
+                    setImportFile(null);
+                    setOpenImportModal(true);
+                  }}
+                  className="h-8 text-xs text-slate-700 hover:bg-slate-100"
+                >
+                  <Upload className="h-3.5 w-3.5 mr-1 text-slate-500" />
+                  Impor Berkas
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    resetCreate({ jenisKelamin: "L", kelasId: "" });
+                    setOpenCreateModal(true);
+                  }}
+                  className="h-8 text-xs bg-blue-600 hover:bg-blue-700 shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Tambah Siswa
+                </Button>
+              </>
             )}
-          </CardContent>
-        </Card>
-      </div>
-      )}
-
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle>Daftar Master Siswa ({filtered.length})</CardTitle>
-          <Input
-            className="sm:max-w-xs"
-            placeholder="Cari nama, NIS, atau NISN..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          </div>
         </CardHeader>
-        <CardContent>
+
+        <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="py-2 pr-4">NIS</th>
-                  <th className="py-2 pr-4">NISN</th>
-                  <th className="py-2 pr-4">Nama</th>
-                  <th className="py-2 pr-4">L/P</th>
-                  <th className="py-2 pr-4">Kelas</th>
-                  <th className="py-2 pr-4">Orang Tua (Ayah/Ibu)</th>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/60">
+                  <th className="py-2.5 px-4 font-semibold">NIS</th>
+                  <th className="py-2.5 px-4 font-semibold">NISN</th>
+                  <th className="py-2.5 px-4 font-semibold">Nama Siswa</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">L/P</th>
+                  <th className="py-2.5 px-4 font-semibold">Kelas</th>
+                  <th className="py-2.5 px-4 font-semibold">Orang Tua (Ayah / Ibu)</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-slate-500">
-                      Belum ada data siswa.
+                    <td colSpan={7} className="py-8 text-center text-slate-500 text-sm">
+                      Tidak ditemukan data siswa yang sesuai.
                     </td>
                   </tr>
                 ) : (
                   filtered.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50">
-                      <td className="py-2.5 pr-4 font-mono text-xs">{s.nis}</td>
-                      <td className="py-2.5 pr-4 font-mono text-xs">{s.nisn}</td>
-                      <td className="py-2.5 pr-4 font-medium text-slate-900">{s.nama}</td>
-                      <td className="py-2.5 pr-4">{s.jenisKelamin}</td>
-                      <td className="py-2.5 pr-4">
+                    <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-2.5 px-4 font-mono text-xs text-slate-700">{s.nis}</td>
+                      <td className="py-2.5 px-4 font-mono text-xs text-slate-700">{s.nisn}</td>
+                      <td className="py-2.5 px-4 font-medium text-slate-900">{s.nama}</td>
+                      <td className="py-2.5 px-4 text-center">
+                        <span
+                          className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                            s.jenisKelamin === "L"
+                              ? "bg-blue-50 text-blue-700 border border-blue-200"
+                              : "bg-pink-50 text-pink-700 border border-pink-200"
+                          }`}
+                        >
+                          {s.jenisKelamin}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4">
                         {s.kelas ? (
-                          <Badge variant="secondary">{s.kelas.nama}</Badge>
+                          <Badge variant="secondary" className="text-xs">
+                            Kelas {s.kelas.nama}
+                          </Badge>
                         ) : (
-                          <span className="text-xs text-slate-400">Belum masuk kelas</span>
+                          <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
+                            Belum Ada Kelas
+                          </span>
                         )}
                       </td>
-                      <td className="py-2.5 pr-4 text-xs text-slate-600">
-                        {s.namaAyah} / {s.namaIbu}
+                      <td className="py-2.5 px-4 text-xs text-slate-600">
+                        <span className="font-medium text-slate-800">{s.namaAyah}</span>
+                        <span className="text-slate-400"> / </span>
+                        <span>{s.namaIbu}</span>
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        {!readOnly ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2.5 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                              onClick={() => startEditSiswa(s)}
+                              title="Edit Data Siswa"
+                            >
+                              <Pencil className="h-3.5 w-3.5 mr-1" />
+                              Edit
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                              onClick={() => onDeleteSiswa(s.id, s.nama)}
+                              title="Hapus Siswa"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">Baca-saja</span>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -354,6 +411,379 @@ export function SiswaManager({
           </div>
         </CardContent>
       </Card>
+
+      {/* POPUP MODAL: TAMBAH SISWA BARU */}
+      {openCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-3xl rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <GraduationCap className="h-5 w-5 text-blue-600" />
+                Tambah Data Siswa Baru (FR-TU-01)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOpenCreateModal(false)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitCreate(onCreateSiswa)} className="mt-4 space-y-4" noValidate>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Kolom Kiri: Data Pribadi & Akademik */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-semibold uppercase text-slate-500 tracking-wider border-b pb-1">
+                    Data Pribadi & Akademik
+                  </h4>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="create-nis">NIS *</Label>
+                      <Input id="create-nis" placeholder="2026001" {...registerCreate("nis")} />
+                      {createErrors.nis && <p className="text-xs text-red-600">{createErrors.nis.message}</p>}
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="create-nisn">NISN *</Label>
+                      <Input id="create-nisn" placeholder="0091234567" {...registerCreate("nisn")} />
+                      {createErrors.nisn && <p className="text-xs text-red-600">{createErrors.nisn.message}</p>}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="create-nama">Nama Lengkap Siswa *</Label>
+                    <Input id="create-nama" placeholder="Nama lengkap siswa" {...registerCreate("nama")} />
+                    {createErrors.nama && <p className="text-xs text-red-600">{createErrors.nama.message}</p>}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="create-jenisKelamin">Jenis Kelamin *</Label>
+                      <SelectField id="create-jenisKelamin" {...registerCreate("jenisKelamin")}>
+                        <option value="L">Laki-laki (L)</option>
+                        <option value="P">Perempuan (P)</option>
+                      </SelectField>
+                      {createErrors.jenisKelamin && (
+                        <p className="text-xs text-red-600">{createErrors.jenisKelamin.message}</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="create-kelasId">Kelas</Label>
+                      <SelectField id="create-kelasId" {...registerCreate("kelasId")}>
+                        <option value="">-- Pilih Kelas --</option>
+                        {kelasList.map((k) => (
+                          <option key={k.id} value={k.id}>
+                            Kelas {k.nama} (Jenjang {k.jenjang})
+                          </option>
+                        ))}
+                      </SelectField>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="create-tempatLahir">Tempat Lahir *</Label>
+                      <Input id="create-tempatLahir" placeholder="Kota/Kabupaten" {...registerCreate("tempatLahir")} />
+                      {createErrors.tempatLahir && (
+                        <p className="text-xs text-red-600">{createErrors.tempatLahir.message}</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="create-tanggalLahir">Tanggal Lahir *</Label>
+                      <Input id="create-tanggalLahir" type="date" {...registerCreate("tanggalLahir")} />
+                      {createErrors.tanggalLahir && (
+                        <p className="text-xs text-red-600">{createErrors.tanggalLahir.message}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kolom Kanan: Data Orang Tua & Domisili */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-semibold uppercase text-slate-500 tracking-wider border-b pb-1">
+                    Data Orang Tua & Domisili
+                  </h4>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="create-namaAyah">Nama Ayah Kandung *</Label>
+                    <Input id="create-namaAyah" placeholder="Nama ayah" {...registerCreate("namaAyah")} />
+                    {createErrors.namaAyah && (
+                      <p className="text-xs text-red-600">{createErrors.namaAyah.message}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="create-namaIbu">Nama Ibu Kandung *</Label>
+                    <Input id="create-namaIbu" placeholder="Nama ibu" {...registerCreate("namaIbu")} />
+                    {createErrors.namaIbu && (
+                      <p className="text-xs text-red-600">{createErrors.namaIbu.message}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="create-alamat">Alamat Lengkap *</Label>
+                    <textarea
+                      id="create-alamat"
+                      rows={3}
+                      className="w-full rounded-md border border-slate-300 p-2 text-sm focus:border-blue-500 focus:outline-none"
+                      placeholder="Jalan, RT/RW, Kelurahan, Kecamatan, Kota"
+                      {...registerCreate("alamat")}
+                    />
+                    {createErrors.alamat && <p className="text-xs text-red-600">{createErrors.alamat.message}</p>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setOpenCreateModal(false)}
+                  disabled={isSubmittingCreate}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" size="sm" disabled={isSubmittingCreate} className="bg-blue-600 hover:bg-blue-700">
+                  {isSubmittingCreate ? "Menyimpan..." : "Simpan Siswa"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* POPUP MODAL: EDIT DATA SISWA */}
+      {openEditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-3xl rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-blue-600" />
+                Edit Data Siswa
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOpenEditModal(false)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitEdit(onUpdateSiswa)} className="mt-4 space-y-4" noValidate>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Kolom Kiri: Data Pribadi & Akademik */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-semibold uppercase text-slate-500 tracking-wider border-b pb-1">
+                    Data Pribadi & Akademik
+                  </h4>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="edit-nis">NIS *</Label>
+                      <Input id="edit-nis" {...registerEdit("nis")} />
+                      {editErrors.nis && <p className="text-xs text-red-600">{editErrors.nis.message}</p>}
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="edit-nisn">NISN *</Label>
+                      <Input id="edit-nisn" {...registerEdit("nisn")} />
+                      {editErrors.nisn && <p className="text-xs text-red-600">{editErrors.nisn.message}</p>}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="edit-nama">Nama Lengkap Siswa *</Label>
+                    <Input id="edit-nama" {...registerEdit("nama")} />
+                    {editErrors.nama && <p className="text-xs text-red-600">{editErrors.nama.message}</p>}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="edit-jenisKelamin">Jenis Kelamin *</Label>
+                      <SelectField id="edit-jenisKelamin" {...registerEdit("jenisKelamin")}>
+                        <option value="L">Laki-laki (L)</option>
+                        <option value="P">Perempuan (P)</option>
+                      </SelectField>
+                      {editErrors.jenisKelamin && (
+                        <p className="text-xs text-red-600">{editErrors.jenisKelamin.message}</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="edit-kelasId">Kelas</Label>
+                      <SelectField id="edit-kelasId" {...registerEdit("kelasId")}>
+                        <option value="">-- Belum Masuk Kelas --</option>
+                        {kelasList.map((k) => (
+                          <option key={k.id} value={k.id}>
+                            Kelas {k.nama} (Jenjang {k.jenjang})
+                          </option>
+                        ))}
+                      </SelectField>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="edit-tempatLahir">Tempat Lahir *</Label>
+                      <Input id="edit-tempatLahir" {...registerEdit("tempatLahir")} />
+                      {editErrors.tempatLahir && (
+                        <p className="text-xs text-red-600">{editErrors.tempatLahir.message}</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="edit-tanggalLahir">Tanggal Lahir *</Label>
+                      <Input id="edit-tanggalLahir" type="date" {...registerEdit("tanggalLahir")} />
+                      {editErrors.tanggalLahir && (
+                        <p className="text-xs text-red-600">{editErrors.tanggalLahir.message}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kolom Kanan: Data Orang Tua & Domisili */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-semibold uppercase text-slate-500 tracking-wider border-b pb-1">
+                    Data Orang Tua & Domisili
+                  </h4>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="edit-namaAyah">Nama Ayah Kandung *</Label>
+                    <Input id="edit-namaAyah" {...registerEdit("namaAyah")} />
+                    {editErrors.namaAyah && (
+                      <p className="text-xs text-red-600">{editErrors.namaAyah.message}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="edit-namaIbu">Nama Ibu Kandung *</Label>
+                    <Input id="edit-namaIbu" {...registerEdit("namaIbu")} />
+                    {editErrors.namaIbu && (
+                      <p className="text-xs text-red-600">{editErrors.namaIbu.message}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="edit-alamat">Alamat Lengkap *</Label>
+                    <textarea
+                      id="edit-alamat"
+                      rows={3}
+                      className="w-full rounded-md border border-slate-300 p-2 text-sm focus:border-blue-500 focus:outline-none"
+                      {...registerEdit("alamat")}
+                    />
+                    {editErrors.alamat && <p className="text-xs text-red-600">{editErrors.alamat.message}</p>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setOpenEditModal(false)}
+                  disabled={isSubmittingEdit}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" size="sm" disabled={isSubmittingEdit} className="bg-blue-600 hover:bg-blue-700">
+                  {isSubmittingEdit ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* POPUP MODAL: IMPOR DATA CSV / EXCEL */}
+      {openImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+                Impor Data Siswa (FR-TU-05)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOpenImportModal(false)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <div className="rounded-md bg-blue-50 p-3 text-xs text-blue-800 leading-relaxed border border-blue-200">
+                <p className="font-semibold mb-1">Format Berkas yang Didukung:</p>
+                <p>
+                  Gunakan berkas format <strong>CSV</strong> atau <strong>Excel (.xlsx)</strong>. Kolom header wajib:
+                </p>
+                <code className="block mt-1 bg-white p-1.5 rounded border border-blue-100 text-[11px] font-mono break-all text-slate-800">
+                  nis, nisn, nama, jenis_kelamin, tempat_lahir, tanggal_lahir, alamat, nama_ayah, nama_ibu, kelas
+                </code>
+                <p className="mt-1 text-[11px] text-slate-600">
+                  * Format tanggal lahir: YYYY-MM-DD (contoh: 2012-05-15).
+                </p>
+              </div>
+
+              <form onSubmit={handleImport} className="space-y-3">
+                <div className="space-y-1">
+                  <Label htmlFor="import-file">Pilih Berkas (.csv / .xlsx)</Label>
+                  <Input
+                    id="import-file"
+                    type="file"
+                    accept=".csv,.xlsx"
+                    onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setOpenImportModal(false)}
+                    disabled={importing}
+                  >
+                    Tutup
+                  </Button>
+                  <Button type="submit" size="sm" disabled={importing || !importFile} className="bg-emerald-600 hover:bg-emerald-700">
+                    {importing ? "Memproses Impor..." : "Unggah & Impor Siswa"}
+                  </Button>
+                </div>
+              </form>
+
+              {importReport && (
+                <div className="space-y-2 border-t pt-3">
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <Badge variant="success">Berhasil Disimpan: {importReport.berhasilCount}</Badge>
+                    <Badge variant={importReport.gagalCount > 0 ? "danger" : "secondary"}>
+                      Gagal: {importReport.gagalCount}
+                    </Badge>
+                  </div>
+                  {importReport.barisGagal.length > 0 && (
+                    <div className="max-h-48 overflow-auto rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800 space-y-1">
+                      <p className="font-semibold">Rincian Baris Gagal:</p>
+                      {importReport.barisGagal.map((g, idx) => (
+                        <p key={idx} className="text-[11px]">
+                          <strong>Baris {g.baris}</strong> ({g.nis || "-"} / {g.nama || "-"}): {g.alasan}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

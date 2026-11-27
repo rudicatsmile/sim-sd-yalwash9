@@ -111,3 +111,82 @@ export async function PATCH(
 
   return NextResponse.json({ data: updated });
 }
+
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  if ("error" in auth) return auth.error;
+
+  const { id } = await context.params;
+  const existing = await prisma.siswa.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: {
+          absensi: true,
+          tabungan: true,
+          pembayaran: true,
+          nilaiFormatif: true,
+          nilaiSumatif: true,
+          nilaiSTS: true,
+          nilaiSAS: true,
+          setoranSaliha: true,
+          ujianSaliha: true,
+          pembelajaranTakhossus: true,
+          ujianTakhossus: true,
+          relasiWali: true,
+        },
+      },
+    },
+  });
+
+  if (!existing) {
+    return NextResponse.json({ error: "Siswa tidak ditemukan." }, { status: 404 });
+  }
+
+  const count = existing._count;
+  const hasAcademicRecords =
+    count.absensi > 0 ||
+    count.nilaiFormatif > 0 ||
+    count.nilaiSumatif > 0 ||
+    count.nilaiSTS > 0 ||
+    count.nilaiSAS > 0 ||
+    count.setoranSaliha > 0 ||
+    count.ujianSaliha > 0 ||
+    count.pembelajaranTakhossus > 0 ||
+    count.ujianTakhossus > 0;
+
+  const hasFinancialRecords = count.tabungan > 0 || count.pembayaran > 0;
+
+  if (hasAcademicRecords || hasFinancialRecords) {
+    const reasons: string[] = [];
+    if (hasAcademicRecords) reasons.push("riwayat akademik (nilai/absensi/tahfiz)");
+    if (hasFinancialRecords) reasons.push("riwayat keuangan (tabungan/pembayaran)");
+    return NextResponse.json(
+      {
+        error: `Siswa "${existing.nama}" tidak dapat dihapus karena masih memiliki ${reasons.join(" dan ")}. Data dilindungi demi integritas catatan sekolah.`,
+      },
+      { status: 409 }
+    );
+  }
+
+  if (count.relasiWali > 0) {
+    await prisma.relasiWaliSiswa.deleteMany({ where: { siswaId: id } });
+  }
+  await prisma.notifikasi.deleteMany({ where: { siswaId: id } });
+
+  await prisma.siswa.delete({ where: { id } });
+
+  await writeAuditLog({
+    userId: auth.user.id,
+    aksi: "DELETE",
+    entitas: "Siswa",
+    entitasId: id,
+    nilaiSebelum: existing,
+    nilaiSesudah: null,
+  });
+
+  return NextResponse.json({ success: true, message: `Siswa "${existing.nama}" berhasil dihapus.` });
+}
