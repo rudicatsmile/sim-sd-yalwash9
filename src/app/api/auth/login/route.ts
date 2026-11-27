@@ -8,7 +8,7 @@ import {
   clearLoginAttempts,
   recordFailedLoginAttempt,
 } from "@/lib/auth/rate-limit";
-import { getSessionCookieOptions, signSessionToken } from "@/lib/auth/session";
+import { getSessionCookieOptions, isRequestHttps, signSessionToken } from "@/lib/auth/session";
 import { ROLE_HOME_PATH } from "@/lib/rbac/guard";
 import { verifyCsrfOrigin } from "@/lib/auth/csrf";
 
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     redirectTo: ROLE_HOME_PATH[user.peran],
   });
 
-  const cookieOpts = getSessionCookieOptions();
+  const cookieOpts = getSessionCookieOptions(isRequestHttps(req));
   res.cookies.set(cookieOpts.name, token, cookieOpts);
   return res;
 }

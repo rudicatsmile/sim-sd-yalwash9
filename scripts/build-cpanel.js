@@ -214,11 +214,12 @@ try {
         if ((_v.startsWith('"') && _v.endsWith('"')) || (_v.startsWith("'") && _v.endsWith("'"))) {
           _v = _v.slice(1, -1);
         }
-        if (!process.env[_k]) {
+        if (_k !== 'PORT' && _k !== 'NODE_ENV') {
           process.env[_k] = _v;
         }
       }
     }
+    console.log('[ENV] .env dimuat. SESSION_SECRET:', process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16 ? 'OK' : 'INVALID/MISSING');
   }
 } catch (_e) {
   console.warn('Warning: Gagal parsing .env di server.js:', _e.message);

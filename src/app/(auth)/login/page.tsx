@@ -1,10 +1,21 @@
 import { redirect } from "next/navigation";
 import { getSessionUserFromCookies, ROLE_HOME_PATH } from "@/lib/rbac/guard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert } from "@/components/ui/alert";
 import { LoginForm } from "@/components/forms/LoginForm";
 
-export default async function LoginPage() {
-  const user = await getSessionUserFromCookies();
+export const dynamic = "force-dynamic";
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const params = await searchParams;
+  const nextParam = params?.next;
+
+  // Jangan auto-redirect jika diarahkan karena sesi tidak valid / kadaluarsa (mencegah redirect loop)
+  const user = nextParam ? null : await getSessionUserFromCookies();
   if (user) {
     redirect(ROLE_HOME_PATH[user.peran]);
   }
@@ -23,11 +34,13 @@ export default async function LoginPage() {
         <Card>
           <CardHeader>
             <CardTitle>Masuk ke Akun</CardTitle>
-            {/* <CardDescription>
-              Gunakan username dan kata sandi yang diberikan oleh Admin TU.
-            </CardDescription> */}
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {nextParam === "session_expired" && (
+              <Alert variant="warning">
+                Sesi login Anda tidak ditemukan atau telah berakhir. Silakan masuk kembali.
+              </Alert>
+            )}
             <LoginForm />
           </CardContent>
         </Card>

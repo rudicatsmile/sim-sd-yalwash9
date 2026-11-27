@@ -34,8 +34,12 @@ export type AuthUser = Pick<
 export async function getSessionUserFromCookies(): Promise<AuthUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
   const payload = await verifySessionToken(token);
-  if (!payload) return null;
+  if (!payload) {
+    console.warn("[AUTH] Cookie smp_session ada tetapi payload tidak valid atau kedaluwarsa.");
+    return null;
+  }
 
   try {
     const user = await prisma.user.findUnique({
@@ -62,7 +66,9 @@ export async function getSessionUserFromCookies(): Promise<AuthUser | null> {
 export async function requirePageRole(allowedRoles?: Peran[]): Promise<AuthUser> {
   const user = await getSessionUserFromCookies();
   if (!user) {
-    redirect("/login?next=session_expired");
+    const cookieStore = await cookies();
+    const hadSessionCookie = cookieStore.has(SESSION_COOKIE_NAME);
+    redirect(hadSessionCookie ? "/login?next=session_expired" : "/login");
   }
   if (allowedRoles && !allowedRoles.includes(user.peran)) {
     redirect(ROLE_HOME_PATH[user.peran]);

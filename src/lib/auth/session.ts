@@ -92,17 +92,37 @@ export async function verifySessionToken(token: string | undefined): Promise<Ses
     if (!parsed.userId || !parsed.peran || !parsed.exp) return null;
     if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
     return parsed;
-  } catch {
+  } catch (err) {
+    console.error("[AUTH] verifySessionToken gagal:", err instanceof Error ? err.message : err);
     return null;
   }
 }
 
-export function getSessionCookieOptions() {
+export function isRequestHttps(req: {
+  url: string;
+  headers: { get(name: string): string | null };
+}): boolean {
+  const proto = req.headers.get("x-forwarded-proto") || "";
+  const originOrReferer = req.headers.get("origin") || req.headers.get("referer") || "";
+  return (
+    proto.includes("https") ||
+    originOrReferer.startsWith("https://") ||
+    req.url.startsWith("https://") ||
+    (process.env.NEXT_PUBLIC_APP_URL ?? "").startsWith("https://")
+  );
+}
+
+export function getSessionCookieOptions(isHttpsOverride?: boolean) {
+  const isHttps =
+    typeof isHttpsOverride === "boolean"
+      ? isHttpsOverride
+      : process.env.NODE_ENV === "production" ||
+        (process.env.NEXT_PUBLIC_APP_URL ?? "").startsWith("https://");
   return {
     name: SESSION_COOKIE_NAME,
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: true,
+    secure: isHttps,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   };

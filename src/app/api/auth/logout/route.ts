@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { getSessionCookieOptions, isRequestHttps } from "@/lib/auth/session";
 import { verifyCsrfOrigin } from "@/lib/auth/csrf";
 
 export async function POST(req: NextRequest) {
@@ -10,10 +10,9 @@ export async function POST(req: NextRequest) {
     );
   }
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
+  const cookieOpts = getSessionCookieOptions(isRequestHttps(req));
+  res.cookies.set(cookieOpts.name, "", {
+    ...cookieOpts,
     maxAge: 0,
   });
   return res;
