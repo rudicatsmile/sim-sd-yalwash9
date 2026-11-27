@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:cpanel": "node scripts/build-cpanel.js",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",

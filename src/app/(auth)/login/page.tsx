@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionUserFromCookies, ROLE_HOME_PATH } from "@/lib/rbac/guard";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "@/components/forms/LoginForm";
 
 export default async function LoginPage() {

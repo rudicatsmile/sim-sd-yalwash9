@@ -1174,7 +1174,7 @@ export function MapelJadwalManager({
                   ))}
                 </SelectField>
                 <p className="text-[11px] text-slate-500">
-                  Pilih guru untuk mengganti wali kelas, atau pilih "Tanpa Wali Kelas" untuk melepas wali kelas.
+                  Pilih guru untuk mengganti wali kelas, atau pilih &quot;Tanpa Wali Kelas&quot; untuk melepas wali kelas.
                 </p>
               </div>
 
