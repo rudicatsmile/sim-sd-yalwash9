@@ -66,6 +66,28 @@ export const jurnalSchema = z.object({
   kejadianLuarBiasa: z.string().max(1000).optional().nullable(),
 });
 
+export const BULAN_SPP = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
+export const TAHUN_PEMBAYARAN = ["2026", "2027", "2028", "2029", "2030"] as const;
+
+const SPP_PERIODE_SET = new Set<string>(
+  TAHUN_PEMBAYARAN.flatMap((t) => BULAN_SPP.map((b) => `${b} ${t}`))
+);
+const TAHUN_PEMBAYARAN_SET = new Set<string>(TAHUN_PEMBAYARAN);
+
 export const pembayaranCreateSchema = z
   .object({
     siswaId: z.string().min(1, "Siswa wajib dipilih."),
@@ -85,9 +107,29 @@ export const pembayaranCreateSchema = z
     }),
     catatan: z.string().max(300).optional().nullable(),
   })
-  .refine((d) => d.nominalTerbayar <= d.nominal, {
-    message: "Nominal terbayar tidak boleh melebihi nominal tagihan.",
-    path: ["nominalTerbayar"],
+  .superRefine((d, ctx) => {
+    if (d.nominalTerbayar > d.nominal) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Nominal terbayar tidak boleh melebihi nominal tagihan.",
+        path: ["nominalTerbayar"],
+      });
+    }
+    if (d.jenis === "SPP" && !SPP_PERIODE_SET.has(d.periode)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Periode SPP harus dipilih dari Bulan (Januari–Desember) dan Tahun (2026–2030).",
+        path: ["periode"],
+      });
+    }
+    if (d.jenis === "DAFTAR_ULANG" && !TAHUN_PEMBAYARAN_SET.has(d.periode)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Periode Daftar Ulang harus berupa tahun antara 2026 sampai 2030.",
+        path: ["periode"],
+      });
+    }
   });
 
 export const pembayaranUpdateSchema = z.object({

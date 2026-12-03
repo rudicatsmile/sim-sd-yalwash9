@@ -70,6 +70,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Tahun ajaran tidak ditemukan." }, { status: 404 });
   }
 
+  const duplicate = await prisma.pembayaran.findFirst({
+    where: {
+      siswaId: parsed.data.siswaId,
+      tahunAjaranId: parsed.data.tahunAjaranId,
+      jenis: parsed.data.jenis,
+      periode: parsed.data.periode,
+    },
+    select: { id: true },
+  });
+  if (duplicate) {
+    return NextResponse.json(
+      {
+        error: `Pembayaran ${parsed.data.jenis === "SPP" ? "SPP" : "Daftar Ulang"} periode ${parsed.data.periode} untuk siswa tersebut pada tahun ajaran aktif sudah tercatat.`,
+      },
+      { status: 409 }
+    );
+  }
+
   const created = await prisma.pembayaran.create({
     data: {
       siswaId: parsed.data.siswaId,

@@ -8,6 +8,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { BULAN_SPP, TAHUN_PEMBAYARAN } from "@/lib/validators/fase2";
 
 interface SiswaOpt {
   id: string;
@@ -42,13 +43,32 @@ export function PembayaranManager({
   const [list, setList] = useState(initialList);
   const [siswaId, setSiswaId] = useState(siswaList[0]?.id ?? "");
   const [jenis, setJenis] = useState<"SPP" | "DAFTAR_ULANG">("SPP");
-  const [periode, setPeriode] = useState("Juli 2026");
+  const [sppBulan, setSppBulan] = useState<string>("Juli");
+  const [periodeTahun, setPeriodeTahun] = useState<string>("2026");
   const [nominal, setNominal] = useState("350000");
   const [nominalTerbayar, setNominalTerbayar] = useState("350000");
   const [status, setStatus] = useState<"BELUM" | "SEBAGIAN" | "LUNAS">("LUNAS");
   const [catatan, setCatatan] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const computedPeriode = jenis === "SPP" ? `${sppBulan} ${periodeTahun}` : periodeTahun;
+
+  function handleStatusChange(nextStatus: "BELUM" | "SEBAGIAN" | "LUNAS") {
+    setStatus(nextStatus);
+    if (nextStatus === "BELUM") {
+      setNominalTerbayar("0");
+    } else if (nextStatus === "LUNAS") {
+      setNominalTerbayar(nominal);
+    }
+  }
+
+  function handleNominalChange(nextNominal: string) {
+    setNominal(nextNominal);
+    if (status === "LUNAS") {
+      setNominalTerbayar(nextNominal);
+    }
+  }
 
   async function refresh() {
     const res = await fetch("/api/pembayaran");
@@ -69,7 +89,7 @@ export function PembayaranManager({
         siswaId,
         tahunAjaranId,
         jenis,
-        periode,
+        periode: computedPeriode,
         nominal: Number(nominal),
         nominalTerbayar: Number(nominalTerbayar),
         status,
@@ -155,8 +175,45 @@ export function PembayaranManager({
             </div>
 
             <div className="space-y-1">
-              <Label>Periode *</Label>
-              <Input value={periode} onChange={(e) => setPeriode(e.target.value)} required />
+              <Label>{jenis === "SPP" ? "Periode (Bulan & Tahun) *" : "Periode (Tahun) *"}</Label>
+              {jenis === "SPP" ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <SelectField
+                    aria-label="Bulan Periode SPP"
+                    value={sppBulan}
+                    onChange={(e) => setSppBulan(e.target.value)}
+                  >
+                    {BULAN_SPP.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <SelectField
+                    aria-label="Tahun Periode SPP"
+                    value={periodeTahun}
+                    onChange={(e) => setPeriodeTahun(e.target.value)}
+                  >
+                    {TAHUN_PEMBAYARAN.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </SelectField>
+                </div>
+              ) : (
+                <SelectField
+                  aria-label="Tahun Daftar Ulang"
+                  value={periodeTahun}
+                  onChange={(e) => setPeriodeTahun(e.target.value)}
+                >
+                  {TAHUN_PEMBAYARAN.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -165,7 +222,7 @@ export function PembayaranManager({
                 type="number"
                 min={1}
                 value={nominal}
-                onChange={(e) => setNominal(e.target.value)}
+                onChange={(e) => handleNominalChange(e.target.value)}
                 required
               />
             </div>
@@ -185,7 +242,9 @@ export function PembayaranManager({
               <Label>Status Progres *</Label>
               <SelectField
                 value={status}
-                onChange={(e) => setStatus(e.target.value as "BELUM" | "SEBAGIAN" | "LUNAS")}
+                onChange={(e) =>
+                  handleStatusChange(e.target.value as "BELUM" | "SEBAGIAN" | "LUNAS")
+                }
               >
                 <option value="BELUM">Belum</option>
                 <option value="SEBAGIAN">Sebagian</option>
