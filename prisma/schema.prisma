@@ -681,3 +681,15 @@ model SystemConfig {
 
   updatedBy User? @relation("SystemConfigUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 }
+
+model Jenjang {
+  id        String   @id @default(cuid())
+  kode      String   @unique @db.VarChar(16)
+  nama      String   @db.VarChar(64)
+  urutan    Int      @default(0)
+  isAktif   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isAktif, urutan])
+}

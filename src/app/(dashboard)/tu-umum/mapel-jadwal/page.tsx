@@ -2,11 +2,12 @@ import { requirePageRole } from "@/lib/rbac/guard";
 import { prisma } from "@/lib/db/prisma";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { MapelJadwalManager } from "@/components/tu/MapelJadwalManager";
+import { getJenjangList } from "@/lib/config/jenjang";
 
 export default async function TuMapelJadwalPage() {
   const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
-  const [tahunList, kelasList, mapelList, jadwalList, guruList] = await Promise.all([
+  const [tahunList, kelasList, mapelList, jadwalList, guruList, jenjangList] = await Promise.all([
     prisma.tahunAjaran.findMany({ orderBy: [{ isAktif: "desc" }, { nama: "desc" }] }),
     prisma.kelas.findMany({
       include: {
@@ -29,6 +30,7 @@ export default async function TuMapelJadwalPage() {
       select: { id: true, nama: true, peran: true },
       orderBy: [{ nama: "asc" }],
     }),
+    getJenjangList(),
   ]);
 
   return (
@@ -45,6 +47,7 @@ export default async function TuMapelJadwalPage() {
         initialMapel={mapelList}
         initialJadwal={jadwalList}
         guruList={guruList}
+        initialJenjang={jenjangList}
         readOnly={user.peran === "SUPER_ADMIN"}
       />
     </DashboardShell>

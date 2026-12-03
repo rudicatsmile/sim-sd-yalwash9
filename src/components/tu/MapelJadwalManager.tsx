@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, X, Pencil, Trash2, BookOpen, School } from "lucide-react";
+import { Plus, X, Pencil, Trash2, BookOpen, School, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,12 +49,24 @@ interface GuruOption {
   peran: string;
 }
 
+interface JenjangOption {
+  id: string;
+  kode: string;
+  nama: string;
+  urutan: number;
+  isAktif: boolean;
+  kelasCount?: number;
+  mapelCount?: number;
+  bobotCount?: number;
+}
+
 export function MapelJadwalManager({
   initialTahun,
   initialKelas,
   initialMapel,
   initialJadwal,
   guruList,
+  initialJenjang,
   readOnly = false,
 }: {
   initialTahun: TahunAjaranItem[];
@@ -62,6 +74,7 @@ export function MapelJadwalManager({
   initialMapel: MapelItem[];
   initialJadwal: JadwalItem[];
   guruList: GuruOption[];
+  initialJenjang: JenjangOption[];
   readOnly?: boolean;
 }) {
   const [tahunList, setTahunList] = useState(initialTahun);
@@ -69,14 +82,29 @@ export function MapelJadwalManager({
   const [mapelList, setMapelList] = useState(initialMapel);
   const [jadwalList, setJadwalList] = useState(initialJadwal);
   const [gurus, setGurus] = useState(guruList);
+  const [jenjangList, setJenjangList] = useState(initialJenjang);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const activeTahun = tahunList.find((t) => t.isAktif) ?? tahunList[0];
+  const activeJenjangs = jenjangList.filter((j) => j.isAktif);
+  const defaultJenjangKode = activeJenjangs[0]?.kode ?? jenjangList[0]?.kode ?? "";
+
+  // Form Master Jenjang
+  const [jenjangKode, setJenjangKode] = useState("");
+  const [jenjangNama, setJenjangNama] = useState("");
+  const [jenjangUrutan, setJenjangUrutan] = useState(String((initialJenjang.length || 0) + 1));
+  const [openEditJenjangModal, setOpenEditJenjangModal] = useState(false);
+  const [editJenjangId, setEditJenjangId] = useState("");
+  const [editJenjangKode, setEditJenjangKode] = useState("");
+  const [editJenjangNama, setEditJenjangNama] = useState("");
+  const [editJenjangUrutan, setEditJenjangUrutan] = useState("1");
+  const [editJenjangError, setEditJenjangError] = useState<string | null>(null);
+  const [editJenjangSubmitting, setEditJenjangSubmitting] = useState(false);
 
   // Form Kelas
   const [kelasNama, setKelasNama] = useState("");
-  const [kelasJenjang, setKelasJenjang] = useState("7");
+  const [kelasJenjang, setKelasJenjang] = useState(defaultJenjangKode);
   const [waliKelasId, setWaliKelasId] = useState("");
 
   // Modal Tambah Guru Cepat
@@ -93,7 +121,7 @@ export function MapelJadwalManager({
   const [openEditKelasModal, setOpenEditKelasModal] = useState(false);
   const [editKelasId, setEditKelasId] = useState("");
   const [editKelasNama, setEditKelasNama] = useState("");
-  const [editKelasJenjang, setEditKelasJenjang] = useState("7");
+  const [editKelasJenjang, setEditKelasJenjang] = useState(defaultJenjangKode);
   const [editKelasWaliId, setEditKelasWaliId] = useState("");
   const [editKelasSubmitting, setEditKelasSubmitting] = useState(false);
   const [editKelasError, setEditKelasError] = useState<string | null>(null);
@@ -104,7 +132,7 @@ export function MapelJadwalManager({
   const [editMapelId, setEditMapelId] = useState("");
   const [editMapelKode, setEditMapelKode] = useState("");
   const [editMapelNama, setEditMapelNama] = useState("");
-  const [editMapelJenjang, setEditMapelJenjang] = useState("7");
+  const [editMapelJenjang, setEditMapelJenjang] = useState(defaultJenjangKode);
   const [editMapelSubmitting, setEditMapelSubmitting] = useState(false);
   const [editMapelError, setEditMapelError] = useState<string | null>(null);
   const [filterMapelJenjang, setFilterMapelJenjang] = useState<string>("ALL");
@@ -112,7 +140,7 @@ export function MapelJadwalManager({
   // Form Mapel
   const [mapelKode, setMapelKode] = useState("");
   const [mapelNama, setMapelNama] = useState("");
-  const [mapelJenjang, setMapelJenjang] = useState("7");
+  const [mapelJenjang, setMapelJenjang] = useState(defaultJenjangKode);
 
   // Form Jadwal
   const [jMapelId, setJMapelId] = useState(initialMapel[0]?.id ?? "");
@@ -123,16 +151,160 @@ export function MapelJadwalManager({
   const [jSelesai, setJSelesai] = useState("08:50");
 
   async function refreshAll() {
-    const [rT, rK, rM, rJ] = await Promise.all([
+    const [rT, rK, rM, rJ, rJen] = await Promise.all([
       fetch("/api/tahun-ajaran").then((r) => r.json()),
       fetch("/api/kelas").then((r) => r.json()),
       fetch("/api/mapel").then((r) => r.json()),
       fetch("/api/jadwal").then((r) => r.json()),
+      fetch("/api/jenjang").then((r) => r.json()),
     ]);
     if (rT.data) setTahunList(rT.data);
     if (rK.data) setKelasList(rK.data);
     if (rM.data) setMapelList(rM.data);
     if (rJ.data) setJadwalList(rJ.data);
+    if (rJen.data) {
+      const nextJenjangs = rJen.data as JenjangOption[];
+      setJenjangList(nextJenjangs);
+      const nextDefault =
+        nextJenjangs.find((j) => j.isAktif)?.kode ?? nextJenjangs[0]?.kode ?? "";
+      if (nextDefault) {
+        if (!nextJenjangs.some((j) => j.isAktif && j.kode === kelasJenjang)) {
+          setKelasJenjang(nextDefault);
+        }
+        if (!nextJenjangs.some((j) => j.isAktif && j.kode === mapelJenjang)) {
+          setMapelJenjang(nextDefault);
+        }
+      }
+    }
+  }
+
+  async function handleCreateJenjang(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    const res = await fetch("/api/jenjang", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kode: jenjangKode.trim(),
+        nama: jenjangNama.trim(),
+        urutan: Number(jenjangUrutan || 0),
+        isAktif: true,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Gagal menambah master jenjang.");
+      return;
+    }
+    setJenjangKode("");
+    setJenjangNama("");
+    setJenjangUrutan(String(jenjangList.length + 2));
+    setSuccess(`Jenjang "${json.data.nama}" (${json.data.kode}) berhasil ditambahkan.`);
+    await refreshAll();
+  }
+
+  async function handleApplyPresetJenjang(preset: "SD" | "SMP" | "SMA") {
+    if (
+      !window.confirm(
+        `Tambahkan preset jenjang ${preset} ke Master Data Jenjang? Data jenjang yang sudah ada tidak akan dihapus.`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setSuccess(null);
+    const res = await fetch("/api/jenjang", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preset }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Gagal menerapkan preset jenjang.");
+      return;
+    }
+    setSuccess(`Preset jenjang ${preset} berhasil diterapkan.`);
+    await refreshAll();
+  }
+
+  function startEditJenjang(j: JenjangOption) {
+    setEditJenjangId(j.id);
+    setEditJenjangKode(j.kode);
+    setEditJenjangNama(j.nama);
+    setEditJenjangUrutan(String(j.urutan));
+    setEditJenjangError(null);
+    setOpenEditJenjangModal(true);
+  }
+
+  async function handleUpdateJenjang(e: React.FormEvent) {
+    e.preventDefault();
+    setEditJenjangError(null);
+    setEditJenjangSubmitting(true);
+    try {
+      const res = await fetch(`/api/jenjang/${editJenjangId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kode: editJenjangKode.trim(),
+          nama: editJenjangNama.trim(),
+          urutan: Number(editJenjangUrutan || 0),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEditJenjangError(json.error || "Gagal memperbarui jenjang.");
+        return;
+      }
+      setOpenEditJenjangModal(false);
+      setSuccess(`Jenjang "${json.data.nama}" (${json.data.kode}) berhasil diperbarui.`);
+      await refreshAll();
+    } finally {
+      setEditJenjangSubmitting(false);
+    }
+  }
+
+  async function handleToggleJenjangAktif(j: JenjangOption) {
+    setError(null);
+    setSuccess(null);
+    const res = await fetch(`/api/jenjang/${j.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isAktif: !j.isAktif }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Gagal mengubah status jenjang.");
+      return;
+    }
+    setSuccess(
+      `Jenjang "${j.nama}" kini ${json.data.isAktif ? "AKTIF" : "NONAKTIF"}.`
+    );
+    await refreshAll();
+  }
+
+  async function handleDeleteJenjang(j: JenjangOption) {
+    if (!window.confirm(`Yakin ingin menghapus jenjang "${j.nama}" (${j.kode})?`)) return;
+    setError(null);
+    setSuccess(null);
+    const res = await fetch(`/api/jenjang/${j.id}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(json.error || "Gagal menghapus jenjang.");
+      return;
+    }
+    setSuccess(`Jenjang "${j.nama}" berhasil dihapus.`);
+    await refreshAll();
+  }
+
+  function getEditJenjangOptions(currentKode: string) {
+    const hasCurrent = activeJenjangs.some((j) => j.kode === currentKode);
+    if (hasCurrent || !currentKode) return activeJenjangs;
+    const found = jenjangList.find((j) => j.kode === currentKode);
+    return [
+      found ?? { id: `legacy-${currentKode}`, kode: currentKode, nama: `Kelas ${currentKode} (Nonaktif)`, urutan: 999, isAktif: false },
+      ...activeJenjangs,
+    ];
   }
 
   async function handleCreateKelas(e: React.FormEvent) {
@@ -394,6 +566,136 @@ export function MapelJadwalManager({
 
       {!readOnly && (
       <>
+      <Card className="border-slate-200 shadow-sm">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 bg-slate-50/50 pb-3">
+          <div className="flex items-center gap-2">
+            <Layers className="h-5 w-5 text-emerald-600" />
+            <div>
+              <CardTitle className="text-base font-semibold text-slate-900">
+                Master Data Jenjang / Tingkat Kelas ({jenjangList.length})
+              </CardTitle>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Tentukan sendiri daftar jenjang/tingkat kelas yang muncul pada dropdown Kelas, Mapel, dan Bobot Nilai.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button type="button" variant="outline" size="sm" onClick={() => handleApplyPresetJenjang("SD")}>
+              + Preset SD (1–6)
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => handleApplyPresetJenjang("SMP")}>
+              + Preset SMP (7–9)
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => handleApplyPresetJenjang("SMA")}>
+              + Preset SMA (X–XII)
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4 pt-4">
+          <form onSubmit={handleCreateJenjang} className="grid grid-cols-1 gap-3 sm:grid-cols-4 items-end">
+            <div className="space-y-1">
+              <Label htmlFor="jenjangKode">Kode Jenjang *</Label>
+              <Input
+                id="jenjangKode"
+                value={jenjangKode}
+                onChange={(e) => setJenjangKode(e.target.value)}
+                placeholder="Mis. 1 atau X"
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="jenjangNama">Nama / Label Tampil *</Label>
+              <Input
+                id="jenjangNama"
+                value={jenjangNama}
+                onChange={(e) => setJenjangNama(e.target.value)}
+                placeholder="Mis. Kelas 1"
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="jenjangUrutan">Urutan</Label>
+              <Input
+                id="jenjangUrutan"
+                type="number"
+                min={0}
+                value={jenjangUrutan}
+                onChange={(e) => setJenjangUrutan(e.target.value)}
+              />
+            </div>
+            <Button type="submit" size="sm">
+              <Plus className="h-4 w-4 mr-1" />
+              Tambah Jenjang
+            </Button>
+          </form>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-md">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500">
+                  <th className="py-2 px-3">Urutan</th>
+                  <th className="py-2 px-3">Kode</th>
+                  <th className="py-2 px-3">Nama Tampil</th>
+                  <th className="py-2 px-3 text-center">Dipakai</th>
+                  <th className="py-2 px-3 text-center">Status</th>
+                  <th className="py-2 px-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {jenjangList.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-4 text-center text-slate-500">
+                      Belum ada master jenjang. Tambahkan atau gunakan tombol Preset.
+                    </td>
+                  </tr>
+                ) : (
+                  jenjangList.map((j) => {
+                    const usedTotal = (j.kelasCount ?? 0) + (j.mapelCount ?? 0) + (j.bobotCount ?? 0);
+                    return (
+                      <tr key={j.id} className="hover:bg-slate-50/70">
+                        <td className="py-2 px-3 font-mono text-slate-600">{j.urutan}</td>
+                        <td className="py-2 px-3 font-mono font-semibold text-slate-900">{j.kode}</td>
+                        <td className="py-2 px-3 font-medium text-slate-800">{j.nama}</td>
+                        <td className="py-2 px-3 text-center text-slate-600">
+                          {j.kelasCount ?? 0} kls / {j.mapelCount ?? 0} mpl
+                        </td>
+                        <td className="py-2 px-3 text-center">
+                          <Badge variant={j.isAktif ? "success" : "secondary"}>
+                            {j.isAktif ? "Aktif" : "Nonaktif"}
+                          </Badge>
+                        </td>
+                        <td className="py-2 px-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[11px]" onClick={() => startEditJenjang(j)}>
+                              Edit
+                            </Button>
+                            <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[11px]" onClick={() => handleToggleJenjangAktif(j)}>
+                              {j.isAktif ? "Nonaktifkan" : "Aktifkan"}
+                            </Button>
+                            {usedTotal === 0 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 px-1.5 text-red-600 hover:bg-red-50"
+                                onClick={() => handleDeleteJenjang(j)}
+                                title="Hapus Jenjang"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -417,9 +719,11 @@ export function MapelJadwalManager({
                     value={kelasJenjang}
                     onChange={(e) => setKelasJenjang(e.target.value)}
                   >
-                    <option value="7">7</option>
-                    <option value="8">8</option>
-                    <option value="9">9</option>
+                    {activeJenjangs.map((j) => (
+                      <option key={j.id} value={j.kode}>
+                        {j.nama} ({j.kode})
+                      </option>
+                    ))}
                   </SelectField>
                 </div>
               </div>
@@ -480,9 +784,11 @@ export function MapelJadwalManager({
                     value={mapelJenjang}
                     onChange={(e) => setMapelJenjang(e.target.value)}
                   >
-                    <option value="7">7</option>
-                    <option value="8">8</option>
-                    <option value="9">9</option>
+                    {activeJenjangs.map((j) => (
+                      <option key={j.id} value={j.kode}>
+                        {j.nama} ({j.kode})
+                      </option>
+                    ))}
                   </SelectField>
                 </div>
               </div>
@@ -527,9 +833,11 @@ export function MapelJadwalManager({
                 className="h-8 text-xs w-28"
               >
                 <option value="ALL">Semua ({kelasList.length})</option>
-                <option value="7">Jenjang 7</option>
-                <option value="8">Jenjang 8</option>
-                <option value="9">Jenjang 9</option>
+                {jenjangList.map((j) => (
+                  <option key={j.id} value={j.kode}>
+                    {j.nama}
+                  </option>
+                ))}
               </SelectField>
             </div>
           </CardHeader>
@@ -637,9 +945,11 @@ export function MapelJadwalManager({
                 className="h-8 text-xs w-32"
               >
                 <option value="ALL">Semua ({mapelList.length})</option>
-                <option value="7">Jenjang 7</option>
-                <option value="8">Jenjang 8</option>
-                <option value="9">Jenjang 9</option>
+                {jenjangList.map((j) => (
+                  <option key={j.id} value={j.kode}>
+                    {j.nama}
+                  </option>
+                ))}
               </SelectField>
             </div>
           </CardHeader>
@@ -1060,9 +1370,11 @@ export function MapelJadwalManager({
                     value={editMapelJenjang}
                     onChange={(e) => setEditMapelJenjang(e.target.value)}
                   >
-                    <option value="7">7</option>
-                    <option value="8">8</option>
-                    <option value="9">9</option>
+                    {getEditJenjangOptions(editMapelJenjang).map((j) => (
+                      <option key={j.id} value={j.kode}>
+                        {j.nama} ({j.kode})
+                      </option>
+                    ))}
                   </SelectField>
                 </div>
               </div>
@@ -1138,9 +1450,11 @@ export function MapelJadwalManager({
                     value={editKelasJenjang}
                     onChange={(e) => setEditKelasJenjang(e.target.value)}
                   >
-                    <option value="7">7</option>
-                    <option value="8">8</option>
-                    <option value="9">9</option>
+                    {getEditJenjangOptions(editKelasJenjang).map((j) => (
+                      <option key={j.id} value={j.kode}>
+                        {j.nama} ({j.kode})
+                      </option>
+                    ))}
                   </SelectField>
                 </div>
               </div>
@@ -1190,6 +1504,87 @@ export function MapelJadwalManager({
                 </Button>
                 <Button type="submit" size="sm" disabled={editKelasSubmitting}>
                   {editKelasSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit Master Jenjang */}
+      {openEditJenjangModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-blue-600" />
+                Edit Master Jenjang
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOpenEditJenjangModal(false)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {editJenjangError && (
+              <div className="mt-3">
+                <Alert variant="error">{editJenjangError}</Alert>
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateJenjang} className="space-y-3.5 mt-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="editJenjangKode">Kode *</Label>
+                  <Input
+                    id="editJenjangKode"
+                    value={editJenjangKode}
+                    onChange={(e) => setEditJenjangKode(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="editJenjangUrutan">Urutan *</Label>
+                  <Input
+                    id="editJenjangUrutan"
+                    type="number"
+                    min={0}
+                    value={editJenjangUrutan}
+                    onChange={(e) => setEditJenjangUrutan(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="editJenjangNama">Nama / Label Tampil *</Label>
+                <Input
+                  id="editJenjangNama"
+                  value={editJenjangNama}
+                  onChange={(e) => setEditJenjangNama(e.target.value)}
+                  required
+                />
+              </div>
+
+              <p className="text-[11px] text-slate-500">
+                Jika kode jenjang diubah, seluruh data Kelas, Mata Pelajaran, dan Bobot Nilai yang memakai kode tersebut akan ikut diperbarui otomatis.
+              </p>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setOpenEditJenjangModal(false)}
+                  disabled={editJenjangSubmitting}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" size="sm" disabled={editJenjangSubmitting}>
+                  {editJenjangSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
                 </Button>
               </div>
             </form>

@@ -4,6 +4,7 @@ import { requireApiAuth } from "@/lib/rbac/guard";
 import { bobotConfigSchema } from "@/lib/validators/fase3";
 import { recalculateUnlockedByFilter } from "@/lib/calculators/nilai";
 import { writeAuditLog } from "@/lib/audit/audit";
+import { isValidJenjangKode } from "@/lib/config/jenjang";
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth(req, ["TU_UMUM", "GURU_BIDANG", "GURU_KELAS", "SUPER_ADMIN"]);
@@ -36,6 +37,13 @@ export async function PUT(req: NextRequest) {
   const data = parsed.data;
   const jenjang = data.jenjang?.trim() || null;
   const mapelId = data.mapelId?.trim() || null;
+
+  if (jenjang && !(await isValidJenjangKode(jenjang))) {
+    return NextResponse.json(
+      { error: "Jenjang tidak terdaftar atau sedang nonaktif pada Master Data Jenjang." },
+      { status: 400 }
+    );
+  }
 
   const existing = await prisma.bobotNilaiConfig.findFirst({
     where: {

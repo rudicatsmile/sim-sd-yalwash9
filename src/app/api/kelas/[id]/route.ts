@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiAuth } from "@/lib/rbac/guard";
 import { kelasSchema } from "@/lib/validators/fase1";
+import { isValidJenjangKode } from "@/lib/config/jenjang";
 
 export async function PATCH(
   req: NextRequest,
@@ -23,6 +24,15 @@ export async function PATCH(
   const existing = await prisma.kelas.findUnique({ where: { id } });
   if (!existing) {
     return NextResponse.json({ error: "Kelas tidak ditemukan." }, { status: 404 });
+  }
+
+  if (parsed.data.jenjang && parsed.data.jenjang !== existing.jenjang) {
+    if (!(await isValidJenjangKode(parsed.data.jenjang))) {
+      return NextResponse.json(
+        { error: "Jenjang tidak terdaftar atau sedang nonaktif pada Master Data Jenjang." },
+        { status: 400 }
+      );
+    }
   }
 
   if (parsed.data.waliKelasId) {

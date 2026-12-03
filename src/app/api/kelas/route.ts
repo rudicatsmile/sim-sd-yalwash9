@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiAuth } from "@/lib/rbac/guard";
 import { kelasSchema } from "@/lib/validators/fase1";
+import { isValidJenjangKode } from "@/lib/config/jenjang";
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth(req, [
@@ -44,6 +45,13 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message ?? "Data kelas tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  if (!(await isValidJenjangKode(parsed.data.jenjang))) {
+    return NextResponse.json(
+      { error: "Jenjang tidak terdaftar atau sedang nonaktif pada Master Data Jenjang." },
       { status: 400 }
     );
   }

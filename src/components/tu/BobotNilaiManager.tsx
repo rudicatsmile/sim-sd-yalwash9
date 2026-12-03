@@ -37,17 +37,29 @@ interface BobotRow {
   mapel: { nama: string; jenjang: string } | null;
 }
 
+interface JenjangOption {
+  id: string;
+  kode: string;
+  nama: string;
+  urutan: number;
+  isAktif: boolean;
+}
+
 export function BobotNilaiManager({
   initialTahun,
   mapelList,
   initialConfigs,
+  jenjangList,
 }: {
   initialTahun: TahunItem[];
   mapelList: MapelOption[];
   initialConfigs: BobotRow[];
+  jenjangList: JenjangOption[];
 }) {
   const [tahunList, setTahunList] = useState(initialTahun);
   const [configs, setConfigs] = useState(initialConfigs);
+  const activeJenjangs = jenjangList.filter((j) => j.isAktif);
+  const jenjangNameMap = new Map(jenjangList.map((j) => [j.kode, j.nama]));
 
   const [tahunAjaranId, setTahunAjaranId] = useState(
     initialTahun.find((t) => t.isAktif)?.id ?? initialTahun[0]?.id ?? ""
@@ -170,9 +182,11 @@ export function BobotNilaiManager({
                   <Label>Jenjang (Opsional)</Label>
                   <SelectField value={jenjang} onChange={(e) => setJenjang(e.target.value)}>
                     <option value="">Semua Jenjang</option>
-                    <option value="7">Jenjang 7</option>
-                    <option value="8">Jenjang 8</option>
-                    <option value="9">Jenjang 9</option>
+                    {activeJenjangs.map((j) => (
+                      <option key={j.id} value={j.kode}>
+                        {j.nama} ({j.kode})
+                      </option>
+                    ))}
                   </SelectField>
                 </div>
 
@@ -328,7 +342,7 @@ export function BobotNilaiManager({
                         {c.mapel
                           ? `Mapel: ${c.mapel.nama}`
                           : c.jenjang
-                            ? `Jenjang ${c.jenjang}`
+                            ? (jenjangNameMap.get(c.jenjang) ?? `Jenjang ${c.jenjang}`)
                             : "Global Default"}
                       </td>
                       <td className="py-2.5 pr-3 font-mono text-xs">
