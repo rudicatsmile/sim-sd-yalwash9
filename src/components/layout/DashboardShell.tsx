@@ -74,6 +74,7 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
     { href: "/guru-kelas/absensi", label: "Absensi Harian", icon: <Users className="h-4 w-4" /> },
     { href: "/guru-kelas/tabungan", label: "Tabungan Siswa", icon: <Wallet className="h-4 w-4" /> },
     { href: "/guru-kelas/tugas-jurnal", label: "Tugas & Jurnal", icon: <BookOpen className="h-4 w-4" /> },
+    { href: "/guru-kelas/penilaian", label: "Penilaian & Rekap", icon: <GraduationCap className="h-4 w-4" /> },
   ],
   GURU_BIDANG: [
     { href: "/guru-bidang", label: "Dashboard Mapel", icon: <BookOpen className="h-4 w-4" /> },

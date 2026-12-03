@@ -63,9 +63,9 @@ describe("Fase 3 - Integrasi Penilaian, Bobot, Kunci Semester & RBAC", () => {
     mapelMtkId = mtk.id;
   });
 
-  it("FR-AUTH-02: non-GURU_BIDANG dan guru pada kelas bukan ampuannya ditolak (403)", async () => {
-    const gkDenied = await formatifPost(
-      await authedReq("http://localhost:3000/api/nilai/formatif", "POST", users.GURU_KELAS, {
+  it("FR-AUTH-02: non-guru dan guru pada kelas bukan ampuannya ditolak (403); Guru Kelas boleh input di kelas perwaliannya", async () => {
+    const tuDenied = await formatifPost(
+      await authedReq("http://localhost:3000/api/nilai/formatif", "POST", users.TU_UMUM, {
         kelasId: kelas7AId,
         mapelId: mapelMtkId,
         tanggal: "2026-11-26",
@@ -74,7 +74,19 @@ describe("Fase 3 - Integrasi Penilaian, Bobot, Kunci Semester & RBAC", () => {
         items: [{ siswaId: siswaFatimahId, nilai: 90 }],
       })
     );
-    expect(gkDenied.status).toBe(403);
+    expect(tuDenied.status).toBe(403);
+
+    const gkWrongClassDenied = await formatifPost(
+      await authedReq("http://localhost:3000/api/nilai/formatif", "POST", users.GURU_KELAS, {
+        kelasId: kelas7BId,
+        mapelId: mapelMtkId,
+        tanggal: "2026-11-26",
+        bab: "Bab 1",
+        subbab: "Sub 1",
+        items: [{ siswaId: siswaBudiId, nilai: 90 }],
+      })
+    );
+    expect(gkWrongClassDenied.status).toBe(403);
 
     const wrongClassDenied = await formatifPost(
       await authedReq("http://localhost:3000/api/nilai/formatif", "POST", users.GURU_BIDANG, {

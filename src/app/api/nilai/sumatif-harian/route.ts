@@ -7,7 +7,7 @@ import { validateGradingContext } from "@/lib/calculators/nilai-api-helper";
 import { recalculateNilaiMapelForStudent } from "@/lib/calculators/nilai";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["GURU_BIDANG", "SUPER_ADMIN"]);
+  const auth = await requireApiAuth(req, ["GURU_BIDANG", "GURU_KELAS", "SUPER_ADMIN"]);
   if ("error" in auth) return auth.error;
 
   const kelasId = req.nextUrl.searchParams.get("kelasId");
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth(req, ["GURU_BIDANG"]);
+  const auth = await requireApiAuth(req, ["GURU_BIDANG", "GURU_KELAS"]);
   if ("error" in auth) return auth.error;
 
   const body = await req.json().catch(() => null);

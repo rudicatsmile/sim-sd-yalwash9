@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { Printer, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,10 +41,12 @@ export function PenilaianManager({
   allowedPairs,
   todayStr,
   readOnly = false,
+  enableClassReports = false,
 }: {
   allowedPairs: PairOption[];
   todayStr: string;
   readOnly?: boolean;
+  enableClassReports?: boolean;
 }) {
   const [pairIdx, setPairIdx] = useState("0");
   const [jenis, setJenis] = useState<JenisPenilaian>("FORMATIF");
@@ -57,40 +60,85 @@ export function PenilaianManager({
   const [nilaiMap, setNilaiMap] = useState<Record<string, string>>({});
   const [rekapList, setRekapList] = useState<RekapRow[]>([]);
 
+  const [loadingList, setLoadingList] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const selectedPair = allowedPairs[Number(pairIdx)];
+  const selectedKelasId = selectedPair?.kelasId ?? "";
+  const selectedMapelId = selectedPair?.mapelId ?? "";
 
-  const loadData = useCallback(async () => {
-    if (!selectedPair) return;
-    setError(null);
-    const { kelasId, mapelId } = selectedPair;
-    const [rF, rSts, rRekap] = await Promise.all([
-      fetch(`/api/nilai/formatif?kelasId=${kelasId}&mapelId=${mapelId}`).then((r) => r.json()),
-      fetch(`/api/nilai/sts-sas?kelasId=${kelasId}&mapelId=${mapelId}`).then((r) => r.json()),
-      fetch(`/api/nilai/rekap?kelasId=${kelasId}&mapelId=${mapelId}`).then((r) => r.json()),
-    ]);
+  const loadData = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!selectedKelasId || !selectedMapelId) {
+        setSiswaList([]);
+        setRekapList([]);
+        setNilaiMap({});
+        return;
+      }
 
-    const students: SiswaRow[] = rF.data?.siswaList ?? [];
-    setSiswaList(students);
-    setRekapList(rRekap.data ?? []);
+      setLoadingList(true);
+      setError(null);
+      try {
+        const qs = `kelasId=${encodeURIComponent(selectedKelasId)}&mapelId=${encodeURIComponent(selectedMapelId)}`;
+        const [resF, resSts, resRekap] = await Promise.all([
+          fetch(`/api/nilai/formatif?${qs}`, { cache: "no-store", signal }),
+          fetch(`/api/nilai/sts-sas?${qs}`, { cache: "no-store", signal }),
+          fetch(`/api/nilai/rekap?${qs}`, { cache: "no-store", signal }),
+        ]);
 
-    const nextMap: Record<string, string> = {};
-    if (jenis === "SUMATIF" && (subSumatif === "STS" || subSumatif === "SAS")) {
-      const source: Array<{ siswaId: string; nilai: number }> =
-        subSumatif === "STS" ? rSts.data?.sts ?? [] : rSts.data?.sas ?? [];
-      const existing = new Map(source.map((s) => [s.siswaId, String(s.nilai)]));
-      for (const s of students) nextMap[s.id] = existing.get(s.id) ?? "";
-    } else {
-      for (const s of students) nextMap[s.id] = "";
-    }
-    setNilaiMap(nextMap);
-  }, [selectedPair, jenis, subSumatif]);
+        const [rF, rSts, rRekap] = await Promise.all([
+          resF.json().catch(() => ({})),
+          resSts.json().catch(() => ({})),
+          resRekap.json().catch(() => ({})),
+        ]);
+
+        if (signal?.aborted) return;
+
+        if (!resF.ok) {
+          setSiswaList([]);
+          setRekapList([]);
+          setNilaiMap({});
+          setError(rF.error || "Gagal memuat daftar siswa kelas terpilih.");
+          return;
+        }
+        if (!resSts.ok) {
+          setError(rSts.error || "Gagal memuat data STS/SAS.");
+        } else if (!resRekap.ok) {
+          setError(rRekap.error || "Gagal memuat rekap nilai.");
+        }
+
+        const students: SiswaRow[] = rF.data?.siswaList ?? [];
+        setSiswaList(students);
+        setRekapList(resRekap.ok ? rRekap.data ?? [] : []);
+
+        const nextMap: Record<string, string> = {};
+        if (jenis === "SUMATIF" && (subSumatif === "STS" || subSumatif === "SAS")) {
+          const source: Array<{ siswaId: string; nilai: number }> =
+            subSumatif === "STS" ? rSts.data?.sts ?? [] : rSts.data?.sas ?? [];
+          const existing = new Map(source.map((s) => [s.siswaId, String(s.nilai)]));
+          for (const s of students) nextMap[s.id] = existing.get(s.id) ?? "";
+        } else {
+          for (const s of students) nextMap[s.id] = "";
+        }
+        setNilaiMap(nextMap);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setError("Terjadi gangguan koneksi saat memuat daftar siswa.");
+      } finally {
+        if (!signal?.aborted) {
+          setLoadingList(false);
+        }
+      }
+    },
+    [selectedKelasId, selectedMapelId, jenis, subSumatif]
+  );
 
   useEffect(() => {
-    void loadData();
+    const controller = new AbortController();
+    void loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -187,7 +235,16 @@ export function PenilaianManager({
         <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-1">
             <Label>Kelas & Mata Pelajaran</Label>
-            <SelectField value={pairIdx} onChange={(e) => setPairIdx(e.target.value)}>
+            <SelectField
+              value={pairIdx}
+              onChange={(e) => {
+                setPairIdx(e.target.value);
+                setSiswaList([]);
+                setRekapList([]);
+                setNilaiMap({});
+                setSuccess(null);
+              }}
+            >
               {allowedPairs.map((p, idx) => (
                 <option key={`${p.kelasId}:${p.mapelId}`} value={String(idx)}>
                   Kelas {p.kelasNama} — {p.mapelNama}
@@ -241,6 +298,12 @@ export function PenilaianManager({
             Input Nilai Massal Per Kelas (
             {jenis === "FORMATIF" ? "Formatif Harian" : subSumatif.replace("_", " ")})
           </CardTitle>
+          {selectedPair && (
+            <p className="text-xs text-slate-500">
+              Kelas {selectedPair.kelasNama} — {selectedPair.mapelNama} •{" "}
+              {loadingList ? "Memuat daftar siswa..." : `${siswaList.length} siswa aktif`}
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -288,32 +351,49 @@ export function PenilaianManager({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {siswaList.map((s) => (
-                    <tr key={s.id}>
-                      <td className="py-2 pr-3 font-mono text-xs">{s.nis}</td>
-                      <td className="py-2 pr-3 font-medium">{s.nama}</td>
-                      <td className="py-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          max={100}
-                          step="0.01"
-                          placeholder="0 - 100"
-                          value={nilaiMap[s.id] ?? ""}
-                          onChange={(e) =>
-                            setNilaiMap((prev) => ({ ...prev, [s.id]: e.target.value }))
-                          }
-                          disabled={selectedPair?.nilaiTerkunci}
-                        />
+                  {loadingList ? (
+                    <tr>
+                      <td colSpan={3} className="py-6 text-center text-sm text-slate-500">
+                        Memuat daftar siswa kelas {selectedPair?.kelasNama ?? ""}...
                       </td>
                     </tr>
-                  ))}
+                  ) : siswaList.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="py-6 text-center text-sm text-slate-500">
+                        Belum ada siswa aktif pada kelas {selectedPair?.kelasNama ?? "ini"}.
+                      </td>
+                    </tr>
+                  ) : (
+                    siswaList.map((s) => (
+                      <tr key={s.id}>
+                        <td className="py-2 pr-3 font-mono text-xs">{s.nis}</td>
+                        <td className="py-2 pr-3 font-medium">{s.nama}</td>
+                        <td className="py-2">
+                          <Input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="0.01"
+                            placeholder="0 - 100"
+                            value={nilaiMap[s.id] ?? ""}
+                            onChange={(e) =>
+                              setNilaiMap((prev) => ({ ...prev, [s.id]: e.target.value }))
+                            }
+                            disabled={selectedPair?.nilaiTerkunci}
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
 
             <div className="flex justify-end">
-              <Button type="submit" disabled={submitting || selectedPair?.nilaiTerkunci}>
+              <Button
+                type="submit"
+                disabled={submitting || loadingList || siswaList.length === 0 || selectedPair?.nilaiTerkunci}
+              >
                 {submitting ? "Menyimpan..." : "Simpan Nilai & Hitung Rekap"}
               </Button>
             </div>
@@ -323,8 +403,41 @@ export function PenilaianManager({
       )}
 
       <Card>
-        <CardHeader>
-          <CardTitle>Rekap Nilai Mata Pelajaran Otomatis (FR-NL-04)</CardTitle>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Rekap Nilai Mata Pelajaran Otomatis (FR-NL-04)</CardTitle>
+            {selectedPair && (
+              <p className="text-xs text-slate-500 mt-0.5">
+                Menampilkan rekap untuk Kelas {selectedPair.kelasNama} — {selectedPair.mapelNama}.
+              </p>
+            )}
+          </div>
+          {selectedPair && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm">
+                <a
+                  href={`/report/nilai?mode=mapel&kelasId=${encodeURIComponent(selectedKelasId)}&mapelId=${encodeURIComponent(selectedMapelId)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Printer className="h-4 w-4 mr-1.5" />
+                  Preview PDF Mapel
+                </a>
+              </Button>
+              {enableClassReports && (
+                <Button asChild size="sm">
+                  <a
+                    href={`/report/nilai?mode=leger&kelasId=${encodeURIComponent(selectedKelasId)}&mapelId=${encodeURIComponent(selectedMapelId)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 mr-1.5" />
+                    Preview PDF Leger &amp; Rapor Kelas
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">

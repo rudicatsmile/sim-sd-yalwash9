@@ -25,13 +25,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const siswaWhere = {
+    ...(kelasId ? { kelasId } : {}),
+    ...(auth.user.peran === "GURU_KELAS" ? { kelas: { waliKelasId: auth.user.id } } : {}),
+  };
+
   const list = await prisma.nilaiMapel.findMany({
     where: {
-      ...(kelasId ? { siswa: { kelasId } } : {}),
+      ...(Object.keys(siswaWhere).length > 0 ? { siswa: siswaWhere } : {}),
       ...(mapelId ? { mapelId } : {}),
-      ...(auth.user.peran === "GURU_KELAS"
-        ? { siswa: { kelas: { waliKelasId: auth.user.id } } }
-        : {}),
     },
     include: {
       siswa: { select: { id: true, nis: true, nama: true, kelas: { select: { nama: true } } } },

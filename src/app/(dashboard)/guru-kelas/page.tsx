@@ -52,7 +52,7 @@ export default async function GuruKelasPage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader>
             <CardTitle>Absensi Harian</CardTitle>
@@ -91,6 +91,20 @@ export default async function GuruKelasPage() {
             </p>
             <Button asChild size="sm">
               <Link href="/guru-kelas/tugas-jurnal">Buka Tugas & Jurnal</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Penilaian & Rekap</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-slate-600">
+              Input nilai Formatif, Sumatif Harian, STS, dan SAS serta pantau rekap otomatis.
+            </p>
+            <Button asChild size="sm">
+              <Link href="/guru-kelas/penilaian">Buka Penilaian & Rekap</Link>
             </Button>
           </CardContent>
         </Card>
