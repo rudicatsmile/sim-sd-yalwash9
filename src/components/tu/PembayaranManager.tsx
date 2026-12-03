@@ -8,6 +8,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { SiswaPicker } from "@/components/ui/siswa-picker";
 import { BULAN_SPP, TAHUN_PEMBAYARAN } from "@/lib/validators/fase2";
 
 interface SiswaOpt {
@@ -154,13 +155,11 @@ export function PembayaranManager({
           <form onSubmit={handleCreate} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1">
               <Label>Siswa *</Label>
-              <SelectField value={siswaId} onChange={(e) => setSiswaId(e.target.value)}>
-                {siswaList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nama} ({s.kelasNama})
-                  </option>
-                ))}
-              </SelectField>
+              <SiswaPicker
+                siswaList={siswaList}
+                value={siswaId}
+                onChange={setSiswaId}
+              />
             </div>
 
             <div className="space-y-1">

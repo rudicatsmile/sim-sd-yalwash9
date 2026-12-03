@@ -8,6 +8,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { SiswaPicker } from "@/components/ui/siswa-picker";
 
 interface SiswaOpt {
   id: string;
@@ -351,13 +352,11 @@ export function KeagamaanManager({
               <form onSubmit={submitSetoran} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="space-y-1">
                   <Label>Santri / Siswa *</Label>
-                  <SelectField value={sSiswaId} onChange={(e) => setSSiswaId(e.target.value)}>
-                    {siswaList.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nama} ({s.kelasNama})
-                      </option>
-                    ))}
-                  </SelectField>
+                  <SiswaPicker
+                    siswaList={siswaList}
+                    value={sSiswaId}
+                    onChange={setSSiswaId}
+                  />
                 </div>
 
                 <div className="space-y-1">
@@ -478,13 +477,11 @@ export function KeagamaanManager({
               <form onSubmit={submitUjianSaliha} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1">
                   <Label>Santri *</Label>
-                  <SelectField value={usSiswaId} onChange={(e) => setUsSiswaId(e.target.value)}>
-                    {siswaList.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nama} ({s.kelasNama})
-                      </option>
-                    ))}
-                  </SelectField>
+                  <SiswaPicker
+                    siswaList={siswaList}
+                    value={usSiswaId}
+                    onChange={setUsSiswaId}
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label>Tanggal *</Label>
@@ -569,13 +566,11 @@ export function KeagamaanManager({
               <form onSubmit={submitPembelajaranTakhossus} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="space-y-1">
                   <Label>Santri *</Label>
-                  <SelectField value={ptSiswaId} onChange={(e) => setPtSiswaId(e.target.value)}>
-                    {siswaList.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nama} ({s.kelasNama})
-                      </option>
-                    ))}
-                  </SelectField>
+                  <SiswaPicker
+                    siswaList={siswaList}
+                    value={ptSiswaId}
+                    onChange={setPtSiswaId}
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label>Tanggal *</Label>
@@ -644,13 +639,11 @@ export function KeagamaanManager({
               <form onSubmit={submitUjianTakhossus} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="space-y-1">
                   <Label>Santri *</Label>
-                  <SelectField value={utSiswaId} onChange={(e) => setUtSiswaId(e.target.value)}>
-                    {siswaList.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nama} ({s.kelasNama})
-                      </option>
-                    ))}
-                  </SelectField>
+                  <SiswaPicker
+                    siswaList={siswaList}
+                    value={utSiswaId}
+                    onChange={setUtSiswaId}
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label>Tanggal *</Label>

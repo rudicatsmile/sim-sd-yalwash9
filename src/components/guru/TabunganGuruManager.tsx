@@ -8,7 +8,7 @@ import { tabunganCreateSchema } from "@/lib/validators/fase2";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SelectField } from "@/components/ui/select-field";
+import { SiswaPicker } from "@/components/ui/siswa-picker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +50,8 @@ export function TabunganGuruManager({
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(tabunganCreateSchema),
@@ -117,13 +119,11 @@ export function TabunganGuruManager({
           <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" noValidate>
             <div className="space-y-1">
               <Label>Siswa *</Label>
-              <SelectField {...register("siswaId")}>
-                {siswaList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nama} ({s.kelasNama})
-                  </option>
-                ))}
-              </SelectField>
+              <SiswaPicker
+                siswaList={siswaList}
+                value={watch("siswaId")}
+                onChange={(id) => setValue("siswaId", id, { shouldValidate: true })}
+              />
               {errors.siswaId && <p className="text-xs text-red-600">{errors.siswaId.message}</p>}
             </div>
 

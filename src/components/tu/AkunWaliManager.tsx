@@ -12,6 +12,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { SiswaPicker } from "@/components/ui/siswa-picker";
 
 type CreateUserValues = z.infer<typeof createUserSchema>;
 
@@ -29,6 +30,7 @@ interface SiswaOption {
   id: string;
   nis: string;
   nama: string;
+  kelasNama: string;
 }
 
 interface RelasiRow {
@@ -255,14 +257,13 @@ export function AkunWaliManager({
               </div>
               <div className="space-y-1">
                 <Label>Siswa</Label>
-                <SelectField value={relSiswaId} onChange={(e) => setRelSiswaId(e.target.value)}>
-                  <option value="">-- Pilih Siswa --</option>
-                  {siswaList.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nama} (NIS: {s.nis})
-                    </option>
-                  ))}
-                </SelectField>
+                <SiswaPicker
+                  siswaList={siswaList}
+                  value={relSiswaId}
+                  onChange={setRelSiswaId}
+                  allowClear
+                  placeholder="-- Pilih Siswa --"
+                />
               </div>
               <div className="space-y-1">
                 <Label>Hubungan</Label>

@@ -34,7 +34,12 @@ export default async function TuAkunPage() {
       orderBy: [{ createdAt: "desc" }],
     }),
     prisma.siswa.findMany({
-      select: { id: true, nis: true, nama: true },
+      select: {
+        id: true,
+        nis: true,
+        nama: true,
+        kelas: { select: { nama: true } },
+      },
       orderBy: [{ nama: "asc" }],
     }),
   ]);
@@ -50,7 +55,12 @@ export default async function TuAkunPage() {
       <AkunWaliManager
         initialUsers={users}
         initialRelasi={relasi}
-        siswaList={siswaList}
+        siswaList={siswaList.map((s) => ({
+          id: s.id,
+          nis: s.nis,
+          nama: s.nama,
+          kelasNama: s.kelas?.nama ?? "-",
+        }))}
         currentUserRole={user.peran}
       />
     </DashboardShell>
