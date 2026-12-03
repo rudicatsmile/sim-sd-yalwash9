@@ -113,7 +113,7 @@ describe("Fase 2 - Integrasi Operasional, AuditLog, dan Scope Guru", () => {
     });
   });
 
-  it("FR-GK-03 & FR-TU-03: Guru Kelas input tabungan, TU Umum edit & validasi dengan AuditLog", async () => {
+  it("FR-GK-03 & FR-TU-03: Guru Kelas input tabungan, TU Keuangan edit & validasi dengan AuditLog", async () => {
     const createRes = await tabunganPost(
       await authedReq("http://localhost:3000/api/tabungan", "POST", users.GURU_KELAS, {
         siswaId: siswaAhmadId,
@@ -125,7 +125,7 @@ describe("Fase 2 - Integrasi Operasional, AuditLog, dan Scope Guru", () => {
     expect(createRes.status).toBe(201);
     const tabunganId = (await createRes.json()).data.id;
 
-    // Guru Kelas dilarang mengedit/validasi lewat endpoint TU Umum
+    // Guru Kelas & TU Umum dilarang mengedit/validasi tabungan
     const guruPatch = await tabunganPatch(
       await authedReq(
         `http://localhost:3000/api/tabungan/${tabunganId}`,
@@ -137,12 +137,23 @@ describe("Fase 2 - Integrasi Operasional, AuditLog, dan Scope Guru", () => {
     );
     expect(guruPatch.status).toBe(403);
 
-    // TU Umum edit dan ceklis kesesuaian -> wajib masuk AuditLog
-    const tuPatch = await tabunganPatch(
+    const tuUmumPatch = await tabunganPatch(
       await authedReq(
         `http://localhost:3000/api/tabungan/${tabunganId}`,
         "PATCH",
         users.TU_UMUM,
+        { nominal: 20000, ceklisKesesuaian: true }
+      ),
+      { params: Promise.resolve({ id: tabunganId }) }
+    );
+    expect(tuUmumPatch.status).toBe(403);
+
+    // TU Keuangan edit dan ceklis kesesuaian -> wajib masuk AuditLog
+    const tuPatch = await tabunganPatch(
+      await authedReq(
+        `http://localhost:3000/api/tabungan/${tabunganId}`,
+        "PATCH",
+        users.TU_KEUANGAN,
         { nominal: 20000, ceklisKesesuaian: true, catatan: "Koreksi nominal" }
       ),
       { params: Promise.resolve({ id: tabunganId }) }

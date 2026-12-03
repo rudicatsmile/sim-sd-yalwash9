@@ -8,7 +8,7 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiAuth(req, ["TU_UMUM"]);
+  const auth = await requireApiAuth(req, ["TU_KEUANGAN"]);
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;

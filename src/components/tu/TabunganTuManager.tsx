@@ -96,7 +96,7 @@ export function TabunganTuManager({
           ceklisKesesuaian: editingCeklis[row.id],
         },
         waktu: new Date().toISOString(),
-        user: { nama: "TU Umum (Baru saja)" },
+        user: { nama: "TU Keuangan (Baru saja)" },
       },
       ...prev,
     ]);

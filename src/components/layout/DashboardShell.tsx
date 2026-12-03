@@ -48,7 +48,7 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
     { href: "/tu-umum/notifikasi", label: "Notifikasi WhatsApp", icon: <CalendarClock className="h-4 w-4" /> },
     { href: "/tu-umum/siswa", label: "Pantau Siswa", icon: <Eye className="h-4 w-4" /> },
     { href: "/tu-umum/mapel-jadwal", label: "Pantau Mapel & Jadwal", icon: <Eye className="h-4 w-4" /> },
-    { href: "/tu-umum/tabungan", label: "Pantau Tabungan", icon: <Eye className="h-4 w-4" /> },
+    { href: "/tu-keuangan/tabungan", label: "Pantau Tabungan", icon: <Eye className="h-4 w-4" /> },
     { href: "/tu-keuangan", label: "Pantau Pembayaran", icon: <Eye className="h-4 w-4" /> },
     { href: "/guru-kelas/absensi", label: "Pantau Absensi", icon: <Eye className="h-4 w-4" /> },
     { href: "/guru-kelas/tugas-jurnal", label: "Pantau Tugas & Jurnal", icon: <Eye className="h-4 w-4" /> },
@@ -60,7 +60,6 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
     { href: "/tu-umum", label: "Ringkasan TU", icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: "/tu-umum/siswa", label: "Data Siswa & Impor", icon: <GraduationCap className="h-4 w-4" /> },
     { href: "/tu-umum/mapel-jadwal", label: "Kelas, Mapel & Jadwal", icon: <CalendarClock className="h-4 w-4" /> },
-    { href: "/tu-umum/tabungan", label: "Edit & Validasi Tabungan", icon: <Wallet className="h-4 w-4" /> },
     { href: "/tu-umum/bobot-nilai", label: "Bobot & Kunci Nilai", icon: <BookOpen className="h-4 w-4" /> },
     { href: "/tu-umum/tahfiz-kriteria", label: "Kriteria Kelulusan Tahfiz", icon: <School className="h-4 w-4" /> },
     { href: "/tu-umum/notifikasi", label: "Notifikasi WhatsApp", icon: <CalendarClock className="h-4 w-4" /> },
@@ -68,6 +67,7 @@ const ROLE_MENUS: Record<Peran, NavItem[]> = {
   ],
   TU_KEUANGAN: [
     { href: "/tu-keuangan", label: "Progres Pembayaran", icon: <Wallet className="h-4 w-4" /> },
+    { href: "/tu-keuangan/tabungan", label: "Edit & Validasi Tabungan", icon: <Wallet className="h-4 w-4" /> },
   ],
   GURU_KELAS: [
     { href: "/guru-kelas", label: "Dashboard Kelas", icon: <School className="h-4 w-4" /> },
