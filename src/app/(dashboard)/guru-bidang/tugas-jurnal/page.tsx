@@ -4,6 +4,8 @@ import { getTeacherAssignedKelasAndMapel } from "@/lib/rbac/teacher-scope";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { TugasJurnalManager } from "@/components/guru/TugasJurnalManager";
 
+export const dynamic = "force-dynamic";
+
 export default async function GuruBidangTugasJurnalPage() {
   const user = await requirePageRole(["GURU_BIDANG", "SUPER_ADMIN"]);
   const { jadwalList } = await getTeacherAssignedKelasAndMapel(user);
@@ -31,8 +33,9 @@ export default async function GuruBidangTugasJurnalPage() {
               OR: allowedPairs.map((p) => ({ kelasId: p.kelasId, mapelId: p.mapelId })),
             },
             include: {
-              kelas: { select: { id: true, nama: true } },
+              kelas: { select: { id: true, nama: true, waliKelasId: true } },
               mapel: { select: { id: true, nama: true } },
+              pembuat: { select: { id: true, nama: true } },
             },
             orderBy: [{ createdAt: "desc" }],
           }),
@@ -41,8 +44,9 @@ export default async function GuruBidangTugasJurnalPage() {
               OR: allowedPairs.map((p) => ({ kelasId: p.kelasId, mapelId: p.mapelId })),
             },
             include: {
-              kelas: { select: { id: true, nama: true } },
+              kelas: { select: { id: true, nama: true, waliKelasId: true } },
               mapel: { select: { id: true, nama: true } },
+              pembuat: { select: { id: true, nama: true } },
             },
             orderBy: [{ tanggal: "desc" }, { createdAt: "desc" }],
           }),
@@ -63,6 +67,8 @@ export default async function GuruBidangTugasJurnalPage() {
         initialTugas={tugasList.map((t) => ({ ...t, tenggat: t.tenggat.toISOString() }))}
         initialJurnal={jurnalList.map((j) => ({ ...j, tanggal: j.tanggal.toISOString().slice(0, 10) }))}
         todayStr={todayStr}
+        currentUserId={user.id}
+        currentUserRole={user.peran}
         readOnly={user.peran === "SUPER_ADMIN"}
       />
     </DashboardShell>

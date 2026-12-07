@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
   const list = await prisma.jurnal.findMany({
     where: whereClause,
     include: {
-      kelas: { select: { id: true, nama: true } },
+      kelas: { select: { id: true, nama: true, waliKelasId: true } },
       mapel: { select: { id: true, nama: true } },
       pembuat: { select: { id: true, nama: true } },
     },

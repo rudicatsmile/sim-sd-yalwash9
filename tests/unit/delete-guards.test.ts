@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatDeleteBlockingReasons } from "@/lib/validators/delete-guards";
+import { canUserDeleteTugasOrJurnal } from "@/lib/rbac/tugas-jurnal-auth";
 
 describe("delete-guards helper", () => {
   it("mengembalikan null ketika seluruh relasi bernilai nol", () => {
@@ -32,5 +33,53 @@ describe("delete-guards helper", () => {
     expect(msg).toBe(
       'Kelas "7A" tidak dapat dihapus karena masih digunakan pada 3 siswa terdaftar, 1 jadwal pelajaran dan 2 jurnal mengajar. Hapus atau pindahkan data terkait terlebih dahulu.'
     );
+  });
+
+  it("mengatur izin hapus tugas dan jurnal untuk pembuat asli dan wali kelas", () => {
+    expect(
+      canUserDeleteTugasOrJurnal({
+        userId: "gk-1",
+        userRole: "GURU_KELAS",
+        pembuatId: "gb-1",
+        kelasWaliId: "gk-1",
+      })
+    ).toBe(true);
+
+    expect(
+      canUserDeleteTugasOrJurnal({
+        userId: "gk-1",
+        userRole: "GURU_KELAS",
+        pembuatId: "gb-1",
+        kelasWaliId: "gk-2",
+      })
+    ).toBe(false);
+
+    expect(
+      canUserDeleteTugasOrJurnal({
+        userId: "gb-1",
+        userRole: "GURU_BIDANG",
+        pembuatId: "gb-1",
+        kelasWaliId: "gk-1",
+      })
+    ).toBe(true);
+
+    expect(
+      canUserDeleteTugasOrJurnal({
+        userId: "gb-2",
+        userRole: "GURU_BIDANG",
+        pembuatId: "gb-1",
+        kelasWaliId: "gk-1",
+      })
+    ).toBe(false);
+
+    expect(
+      canUserDeleteTugasOrJurnal({
+        userId: "gk-1",
+        userRole: "GURU_KELAS",
+        pembuatId: "gk-1",
+        kelasWaliId: "gk-1",
+        readOnly: true,
+      })
+    ).toBe(false);
   });
 });

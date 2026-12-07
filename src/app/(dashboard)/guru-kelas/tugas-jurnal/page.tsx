@@ -4,6 +4,8 @@ import { getTeacherAssignedKelasAndMapel } from "@/lib/rbac/teacher-scope";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { TugasJurnalManager } from "@/components/guru/TugasJurnalManager";
 
+export const dynamic = "force-dynamic";
+
 export default async function GuruKelasTugasJurnalPage() {
   const user = await requirePageRole(["GURU_KELAS", "SUPER_ADMIN"]);
   const isSuperAdmin = user.peran === "SUPER_ADMIN";
@@ -23,12 +25,20 @@ export default async function GuruKelasTugasJurnalPage() {
   const [tugasList, jurnalList] = await Promise.all([
     prisma.tugas.findMany({
       where: isSuperAdmin ? undefined : { kelas: { waliKelasId: user.id } },
-      include: { kelas: { select: { id: true, nama: true } }, mapel: { select: { id: true, nama: true } } },
+      include: {
+        kelas: { select: { id: true, nama: true, waliKelasId: true } },
+        mapel: { select: { id: true, nama: true } },
+        pembuat: { select: { id: true, nama: true } },
+      },
       orderBy: [{ createdAt: "desc" }],
     }),
     prisma.jurnal.findMany({
       where: isSuperAdmin ? undefined : { kelas: { waliKelasId: user.id } },
-      include: { kelas: { select: { id: true, nama: true } }, mapel: { select: { id: true, nama: true } } },
+      include: {
+        kelas: { select: { id: true, nama: true, waliKelasId: true } },
+        mapel: { select: { id: true, nama: true } },
+        pembuat: { select: { id: true, nama: true } },
+      },
       orderBy: [{ tanggal: "desc" }, { createdAt: "desc" }],
     }),
   ]);
@@ -46,6 +56,8 @@ export default async function GuruKelasTugasJurnalPage() {
         initialTugas={tugasList.map((t) => ({ ...t, tenggat: t.tenggat.toISOString() }))}
         initialJurnal={jurnalList.map((j) => ({ ...j, tanggal: j.tanggal.toISOString().slice(0, 10) }))}
         todayStr={todayStr}
+        currentUserId={user.id}
+        currentUserRole={user.peran}
         readOnly={isSuperAdmin}
       />
     </DashboardShell>

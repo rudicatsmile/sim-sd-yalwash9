@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiAuth } from "@/lib/rbac/guard";
 import { verifyTeacherClassSubjectScope } from "@/lib/rbac/teacher-scope";
+import { canUserDeleteTugasOrJurnal } from "@/lib/rbac/tugas-jurnal-auth";
 import { tugasSchema } from "@/lib/validators/fase2";
 import { getFileStorage } from "@/lib/storage/storage";
 import { queueTaskNotifications } from "@/lib/queue/whatsapp-queue";
+import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function PATCH(
   req: NextRequest,
@@ -83,22 +86,53 @@ export async function DELETE(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
-  const existing = await prisma.tugas.findUnique({ where: { id } });
+  const existing = await prisma.tugas.findUnique({
+    where: { id },
+    include: { kelas: { select: { waliKelasId: true } } },
+  });
   if (!existing) {
     return NextResponse.json({ error: "Tugas tidak ditemukan." }, { status: 404 });
   }
 
-  if (existing.pembuatId !== auth.user.id) {
+  const allowed = canUserDeleteTugasOrJurnal({
+    userId: auth.user.id,
+    userRole: auth.user.peran,
+    pembuatId: existing.pembuatId,
+    kelasWaliId: existing.kelas?.waliKelasId,
+  });
+
+  if (!allowed) {
     return NextResponse.json(
-      { error: "Anda hanya dapat menghapus tugas yang Anda buat sendiri." },
+      { error: "Anda hanya dapat menghapus tugas yang Anda buat sendiri atau di kelas perwalian Anda." },
       { status: 403 }
     );
   }
 
   if (existing.mediaKey) {
-    await getFileStorage().delete(existing.mediaKey);
+    try {
+      await getFileStorage().delete(existing.mediaKey);
+    } catch {
+      // Abaikan bila berkas lampiran sudah tidak tersedia di penyimpanan
+    }
   }
-  await prisma.tugas.delete({ where: { id } });
 
-  return NextResponse.json({ ok: true });
+  try {
+    await prisma.tugas.delete({ where: { id } });
+    await writeAuditLog({
+      userId: auth.user.id,
+      aksi: "DELETE",
+      entitas: "Tugas",
+      entitasId: id,
+      nilaiSebelum: { judul: existing.judul, kelasId: existing.kelasId, mapelId: existing.mapelId },
+    });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+      return NextResponse.json({ error: "Tugas sudah dihapus atau tidak ditemukan." }, { status: 404 });
+    }
+    return NextResponse.json(
+      { error: "Terjadi kesalahan server saat menghapus tugas." },
+      { status: 500 }
+    );
+  }
 }
