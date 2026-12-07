@@ -11,6 +11,20 @@ export async function GET(req: NextRequest) {
   const jenjang = req.nextUrl.searchParams.get("jenjang");
   const list = await prisma.mataPelajaran.findMany({
     where: jenjang ? { jenjang } : undefined,
+    include: {
+      _count: {
+        select: {
+          jadwal: true,
+          tugas: true,
+          jurnal: true,
+          nilaiFormatif: true,
+          nilaiSumatif: true,
+          nilaiSTS: true,
+          nilaiSAS: true,
+          nilaiMapel: true,
+        },
+      },
+    },
     orderBy: [{ jenjang: "asc" }, { nama: "asc" }],
   });
 

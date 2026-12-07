@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Plus, X, Pencil, Trash2, BookOpen, School, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,16 @@ interface MapelItem {
   kode: string;
   nama: string;
   jenjang: string;
+  _count?: {
+    jadwal: number;
+    tugas: number;
+    jurnal: number;
+    nilaiFormatif: number;
+    nilaiSumatif: number;
+    nilaiSTS: number;
+    nilaiSAS: number;
+    nilaiMapel: number;
+  };
 }
 
 interface JadwalItem {
@@ -85,6 +95,13 @@ export function MapelJadwalManager({
   const [jenjangList, setJenjangList] = useState(initialJenjang);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (error) {
+      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [error]);
 
   const activeTahun = tahunList.find((t) => t.isAktif) ?? tahunList[0];
   const activeJenjangs = jenjangList.filter((j) => j.isAktif);
@@ -159,8 +176,18 @@ export function MapelJadwalManager({
       fetch("/api/jenjang").then((r) => r.json()),
     ]);
     if (rT.data) setTahunList(rT.data);
-    if (rK.data) setKelasList(rK.data);
-    if (rM.data) setMapelList(rM.data);
+    if (rK.data) {
+      setKelasList(rK.data);
+      if (!rK.data.some((k: KelasItem) => k.id === jKelasId)) {
+        setJKelasId(rK.data[0]?.id ?? "");
+      }
+    }
+    if (rM.data) {
+      setMapelList(rM.data);
+      if (!rM.data.some((m: MapelItem) => m.id === jMapelId)) {
+        setJMapelId(rM.data[0]?.id ?? "");
+      }
+    }
     if (rJ.data) setJadwalList(rJ.data);
     if (rJen.data) {
       const nextJenjangs = rJen.data as JenjangOption[];
@@ -561,8 +588,10 @@ export function MapelJadwalManager({
           Mode Pantau Super Admin (Baca-Saja): menampilkan daftar kelas, mapel, dan jadwal.
         </Alert>
       )}
-      {error && <Alert variant="error">{error}</Alert>}
-      {success && <Alert variant="success">{success}</Alert>}
+      <div ref={feedbackRef} className="space-y-2">
+        {error && <Alert variant="error">{error}</Alert>}
+        {success && <Alert variant="success">{success}</Alert>}
+      </div>
 
       {!readOnly && (
       <>
@@ -972,14 +1001,33 @@ export function MapelJadwalManager({
                       </td>
                     </tr>
                   ) : (
-                    filteredMapelList.map((m) => (
+                    filteredMapelList.map((m) => {
+                      const mc = m._count;
+                      const nilaiCount =
+                        (mc?.nilaiFormatif ?? 0) +
+                        (mc?.nilaiSumatif ?? 0) +
+                        (mc?.nilaiSTS ?? 0) +
+                        (mc?.nilaiSAS ?? 0) +
+                        (mc?.nilaiMapel ?? 0);
+                      const usageCount =
+                        (mc?.jadwal ?? 0) + (mc?.tugas ?? 0) + (mc?.jurnal ?? 0) + nilaiCount;
+
+                      return (
                       <tr key={m.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-2.5 px-4 font-mono font-medium text-slate-900">
                           <Badge variant="secondary" className="font-mono bg-white">
                             {m.kode}
                           </Badge>
                         </td>
-                        <td className="py-2.5 px-4 font-medium text-slate-800">{m.nama}</td>
+                        <td className="py-2.5 px-4">
+                          <p className="font-medium text-slate-800">{m.nama}</p>
+                          {usageCount > 0 && (
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Dipakai: {mc?.jadwal ?? 0} jadwal • {mc?.tugas ?? 0} tugas •{" "}
+                              {mc?.jurnal ?? 0} jurnal • {nilaiCount} nilai
+                            </p>
+                          )}
+                        </td>
                         <td className="py-2.5 px-4 text-center">
                           <Badge variant="secondary" className="text-xs">
                             Kelas {m.jenjang}
@@ -1003,7 +1051,11 @@ export function MapelJadwalManager({
                                 size="sm"
                                 className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
                                 onClick={() => handleDeleteMapel(m.id, m.nama)}
-                                title="Hapus Mata Pelajaran"
+                                title={
+                                  usageCount > 0
+                                    ? "Tidak dapat dihapus selama masih terhubung dengan jadwal/tugas/jurnal/nilai"
+                                    : "Hapus Mata Pelajaran"
+                                }
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -1013,7 +1065,8 @@ export function MapelJadwalManager({
                           )}
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>

@@ -16,7 +16,23 @@ export default async function TuMapelJadwalPage() {
       },
       orderBy: [{ jenjang: "asc" }, { nama: "asc" }],
     }),
-    prisma.mataPelajaran.findMany({ orderBy: [{ jenjang: "asc" }, { nama: "asc" }] }),
+    prisma.mataPelajaran.findMany({
+      include: {
+        _count: {
+          select: {
+            jadwal: true,
+            tugas: true,
+            jurnal: true,
+            nilaiFormatif: true,
+            nilaiSumatif: true,
+            nilaiSTS: true,
+            nilaiSAS: true,
+            nilaiMapel: true,
+          },
+        },
+      },
+      orderBy: [{ jenjang: "asc" }, { nama: "asc" }],
+    }),
     prisma.jadwalMapel.findMany({
       include: {
         mapel: { select: { id: true, kode: true, nama: true } },

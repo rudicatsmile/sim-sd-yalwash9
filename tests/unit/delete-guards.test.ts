@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { formatDeleteBlockingReasons } from "@/lib/validators/delete-guards";
+
+describe("delete-guards helper", () => {
+  it("mengembalikan null ketika seluruh relasi bernilai nol", () => {
+    const msg = formatDeleteBlockingReasons('Mata pelajaran "IPS"', [
+      { count: 0, label: "jadwal pelajaran" },
+      { count: 0, label: "tugas siswa" },
+      { count: 0, label: "jurnal mengajar" },
+    ]);
+    expect(msg).toBeNull();
+  });
+
+  it("memformat satu alasan relasi penghalang dengan rapi", () => {
+    const msg = formatDeleteBlockingReasons('Mata pelajaran "Matematika"', [
+      { count: 0, label: "jadwal pelajaran" },
+      { count: 2, label: "tugas siswa" },
+      { count: 0, label: "jurnal mengajar" },
+    ]);
+    expect(msg).toBe(
+      'Mata pelajaran "Matematika" tidak dapat dihapus karena masih digunakan pada 2 tugas siswa. Hapus atau pindahkan data terkait terlebih dahulu.'
+    );
+  });
+
+  it("memformat beberapa alasan relasi penghalang dengan kata hubung 'dan'", () => {
+    const msg = formatDeleteBlockingReasons('Kelas "7A"', [
+      { count: 3, label: "siswa terdaftar" },
+      { count: 1, label: "jadwal pelajaran" },
+      { count: 0, label: "catatan absensi" },
+      { count: 2, label: "jurnal mengajar" },
+    ]);
+    expect(msg).toBe(
+      'Kelas "7A" tidak dapat dihapus karena masih digunakan pada 3 siswa terdaftar, 1 jadwal pelajaran dan 2 jurnal mengajar. Hapus atau pindahkan data terkait terlebih dahulu.'
+    );
+  });
+});
