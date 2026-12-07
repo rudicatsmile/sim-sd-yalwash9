@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Printer, FileSpreadsheet } from "lucide-react";
+import { Printer, FileSpreadsheet, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,8 +34,33 @@ interface RekapRow {
   siswa: { id: string; nis: string; nama: string };
 }
 
+interface FormatifRecordRow {
+  id: string;
+  tanggal: string;
+  bab: string;
+  subbab: string;
+  nilai: number;
+  siswa: { id: string; nis: string; nama: string };
+}
+
+interface SumatifRecordRow {
+  id: string;
+  tanggal: string;
+  bab: string;
+  nilai: number;
+  siswa: { id: string; nis: string; nama: string };
+}
+
+interface StsSasRecordRow {
+  id?: string;
+  siswaId: string;
+  nilai: number;
+  siswa?: { id: string; nis: string; nama: string };
+}
+
 type JenisPenilaian = "FORMATIF" | "SUMATIF";
 type SubSumatif = "SUMATIF_HARIAN" | "STS" | "SAS";
+type HistoryFilter = "ALL" | "FORMATIF" | "SUMATIF_HARIAN" | "STS" | "SAS";
 
 export function PenilaianManager({
   allowedPairs,
@@ -59,6 +84,12 @@ export function PenilaianManager({
   const [siswaList, setSiswaList] = useState<SiswaRow[]>([]);
   const [nilaiMap, setNilaiMap] = useState<Record<string, string>>({});
   const [rekapList, setRekapList] = useState<RekapRow[]>([]);
+  const [formatifRecords, setFormatifRecords] = useState<FormatifRecordRow[]>([]);
+  const [sumatifRecords, setSumatifRecords] = useState<SumatifRecordRow[]>([]);
+  const [stsRecords, setStsRecords] = useState<StsSasRecordRow[]>([]);
+  const [sasRecords, setSasRecords] = useState<StsSasRecordRow[]>([]);
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("ALL");
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
 
   const [loadingList, setLoadingList] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -74,6 +105,10 @@ export function PenilaianManager({
       if (!selectedKelasId || !selectedMapelId) {
         setSiswaList([]);
         setRekapList([]);
+        setFormatifRecords([]);
+        setSumatifRecords([]);
+        setStsRecords([]);
+        setSasRecords([]);
         setNilaiMap({});
         return;
       }
@@ -82,14 +117,16 @@ export function PenilaianManager({
       setError(null);
       try {
         const qs = `kelasId=${encodeURIComponent(selectedKelasId)}&mapelId=${encodeURIComponent(selectedMapelId)}`;
-        const [resF, resSts, resRekap] = await Promise.all([
+        const [resF, resSum, resSts, resRekap] = await Promise.all([
           fetch(`/api/nilai/formatif?${qs}`, { cache: "no-store", signal }),
+          fetch(`/api/nilai/sumatif-harian?${qs}`, { cache: "no-store", signal }),
           fetch(`/api/nilai/sts-sas?${qs}`, { cache: "no-store", signal }),
           fetch(`/api/nilai/rekap?${qs}`, { cache: "no-store", signal }),
         ]);
 
-        const [rF, rSts, rRekap] = await Promise.all([
+        const [rF, rSum, rSts, rRekap] = await Promise.all([
           resF.json().catch(() => ({})),
+          resSum.json().catch(() => ({})),
           resSts.json().catch(() => ({})),
           resRekap.json().catch(() => ({})),
         ]);
@@ -99,11 +136,17 @@ export function PenilaianManager({
         if (!resF.ok) {
           setSiswaList([]);
           setRekapList([]);
+          setFormatifRecords([]);
+          setSumatifRecords([]);
+          setStsRecords([]);
+          setSasRecords([]);
           setNilaiMap({});
           setError(rF.error || "Gagal memuat daftar siswa kelas terpilih.");
           return;
         }
-        if (!resSts.ok) {
+        if (!resSum.ok) {
+          setError(rSum.error || "Gagal memuat catatan sumatif harian.");
+        } else if (!resSts.ok) {
           setError(rSts.error || "Gagal memuat data STS/SAS.");
         } else if (!resRekap.ok) {
           setError(rRekap.error || "Gagal memuat rekap nilai.");
@@ -111,6 +154,10 @@ export function PenilaianManager({
 
         const students: SiswaRow[] = rF.data?.siswaList ?? [];
         setSiswaList(students);
+        setFormatifRecords(rF.data?.records ?? []);
+        setSumatifRecords(resSum.ok ? rSum.data ?? [] : []);
+        setStsRecords(resSts.ok ? rSts.data?.sts ?? [] : []);
+        setSasRecords(resSts.ok ? rSts.data?.sas ?? [] : []);
         setRekapList(resRekap.ok ? rRekap.data ?? [] : []);
 
         const nextMap: Record<string, string> = {};
@@ -204,6 +251,94 @@ export function PenilaianManager({
       setSubmitting(false);
     }
   }
+
+  async function executeGradeDelete(key: string, url: string, confirmMsg: string, successText: string) {
+    if (!window.confirm(confirmMsg)) return;
+    setError(null);
+    setSuccess(null);
+    setDeletingKey(key);
+    try {
+      const res = await fetch(url, { method: "DELETE" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || "Gagal menghapus catatan nilai.");
+        return;
+      }
+      setSuccess(successText);
+      await loadData();
+    } finally {
+      setDeletingKey(null);
+    }
+  }
+
+  const canModify = !readOnly && !selectedPair?.nilaiTerkunci;
+
+  const historyRows = [
+    ...formatifRecords.map((r) => ({
+      key: `formatif-${r.id}`,
+      tipe: "FORMATIF" as const,
+      label: "Formatif",
+      siswaNama: r.siswa.nama,
+      siswaNis: r.siswa.nis,
+      detail: `${r.tanggal.slice(0, 10)} • ${r.bab} (${r.subbab})`,
+      nilai: r.nilai,
+      onDelete: () =>
+        executeGradeDelete(
+          `formatif-${r.id}`,
+          `/api/nilai/formatif/${r.id}`,
+          `Hapus nilai Formatif (${r.bab} - ${r.subbab}) untuk "${r.siswa.nama}" (${r.nilai})? Rekap nilai mapel akan dihitung ulang.`,
+          `Nilai Formatif "${r.siswa.nama}" berhasil dihapus dan rekap diperbarui.`
+        ),
+    })),
+    ...sumatifRecords.map((r) => ({
+      key: `sumatif-${r.id}`,
+      tipe: "SUMATIF_HARIAN" as const,
+      label: "Sumatif Harian",
+      siswaNama: r.siswa.nama,
+      siswaNis: r.siswa.nis,
+      detail: `${r.tanggal.slice(0, 10)} • ${r.bab}`,
+      nilai: r.nilai,
+      onDelete: () =>
+        executeGradeDelete(
+          `sumatif-${r.id}`,
+          `/api/nilai/sumatif-harian/${r.id}`,
+          `Hapus nilai Sumatif Harian (${r.bab}) untuk "${r.siswa.nama}" (${r.nilai})? Rekap nilai mapel akan dihitung ulang.`,
+          `Nilai Sumatif Harian "${r.siswa.nama}" berhasil dihapus dan rekap diperbarui.`
+        ),
+    })),
+    ...stsRecords.map((r) => ({
+      key: `sts-${r.siswaId}`,
+      tipe: "STS" as const,
+      label: "STS",
+      siswaNama: r.siswa?.nama ?? "-",
+      siswaNis: r.siswa?.nis ?? "-",
+      detail: "Sumatif Tengah Semester",
+      nilai: r.nilai,
+      onDelete: () =>
+        executeGradeDelete(
+          `sts-${r.siswaId}`,
+          `/api/nilai/sts-sas?siswaId=${encodeURIComponent(r.siswaId)}&kelasId=${encodeURIComponent(selectedKelasId)}&mapelId=${encodeURIComponent(selectedMapelId)}&jenis=STS`,
+          `Hapus nilai STS untuk "${r.siswa?.nama ?? "siswa"}" (${r.nilai})? Rekap nilai mapel akan dihitung ulang.`,
+          `Nilai STS "${r.siswa?.nama ?? "siswa"}" berhasil dihapus dan rekap diperbarui.`
+        ),
+    })),
+    ...sasRecords.map((r) => ({
+      key: `sas-${r.siswaId}`,
+      tipe: "SAS" as const,
+      label: "SAS",
+      siswaNama: r.siswa?.nama ?? "-",
+      siswaNis: r.siswa?.nis ?? "-",
+      detail: "Sumatif Akhir Semester",
+      nilai: r.nilai,
+      onDelete: () =>
+        executeGradeDelete(
+          `sas-${r.siswaId}`,
+          `/api/nilai/sts-sas?siswaId=${encodeURIComponent(r.siswaId)}&kelasId=${encodeURIComponent(selectedKelasId)}&mapelId=${encodeURIComponent(selectedMapelId)}&jenis=SAS`,
+          `Hapus nilai SAS untuk "${r.siswa?.nama ?? "siswa"}" (${r.nilai})? Rekap nilai mapel akan dihitung ulang.`,
+          `Nilai SAS "${r.siswa?.nama ?? "siswa"}" berhasil dihapus dan rekap diperbarui.`
+        ),
+    })),
+  ].filter((row) => (historyFilter === "ALL" ? true : row.tipe === historyFilter));
 
   if (allowedPairs.length === 0) {
     return (
@@ -449,13 +584,14 @@ export function PenilaianManager({
                   <th className="py-2 pr-3">Rata Sumatif</th>
                   <th className="py-2 pr-3">STS</th>
                   <th className="py-2 pr-3">SAS</th>
-                  <th className="py-2">Nilai Akhir</th>
+                  <th className="py-2 pr-3">Nilai Akhir</th>
+                  {canModify && <th className="py-2 text-right">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rekapList.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-5 text-center text-slate-500">
+                    <td colSpan={canModify ? 7 : 6} className="py-5 text-center text-slate-500">
                       Belum ada nilai yang masuk untuk rekap mapel ini.
                     </td>
                   </tr>
@@ -467,9 +603,107 @@ export function PenilaianManager({
                       <td className="py-2.5 pr-3">{r.rataSumatifHarian ?? "-"}</td>
                       <td className="py-2.5 pr-3">{r.nilaiSTS ?? "-"}</td>
                       <td className="py-2.5 pr-3">{r.nilaiSAS ?? "-"}</td>
-                      <td className="py-2.5">
+                      <td className="py-2.5 pr-3">
                         <Badge variant="default">{r.nilaiAkhir}</Badge>
                       </td>
+                      {canModify && (
+                        <td className="py-2.5 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={deletingKey === `rekap-${r.id}`}
+                            onClick={() =>
+                              executeGradeDelete(
+                                `rekap-${r.id}`,
+                                `/api/nilai/rekap/${r.id}`,
+                                `Hapus SELURUH catatan nilai (Formatif, Sumatif Harian, STS, SAS, dan Rekap) milik "${r.siswa.nama}" untuk mata pelajaran ${selectedPair?.mapelNama ?? ""}?`,
+                                `Seluruh catatan nilai "${r.siswa.nama}" pada mata pelajaran ini berhasil dihapus.`
+                              )
+                            }
+                            className="h-7 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                            title="Hapus semua catatan nilai siswa pada mapel ini"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 mr-1" />
+                            Hapus
+                          </Button>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Riwayat Catatan Nilai Tersimpan</CardTitle>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Hapus per entri komponen (Formatif, Sumatif Harian, STS, SAS); nilai akhir rekap diperbarui otomatis.
+            </p>
+          </div>
+          <SelectField
+            value={historyFilter}
+            onChange={(e) => setHistoryFilter(e.target.value as HistoryFilter)}
+            className="h-8 w-44 text-xs"
+          >
+            <option value="ALL">Semua Komponen</option>
+            <option value="FORMATIF">Formatif</option>
+            <option value="SUMATIF_HARIAN">Sumatif Harian</option>
+            <option value="STS">STS</option>
+            <option value="SAS">SAS</option>
+          </SelectField>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th className="py-2 pr-3">Siswa</th>
+                  <th className="py-2 pr-3">Komponen</th>
+                  <th className="py-2 pr-3">Keterangan / Bab</th>
+                  <th className="py-2 pr-3">Nilai</th>
+                  {canModify && <th className="py-2 text-right">Aksi</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {historyRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={canModify ? 5 : 4} className="py-5 text-center text-slate-500">
+                      Belum ada catatan nilai per komponen untuk pilihan ini.
+                    </td>
+                  </tr>
+                ) : (
+                  historyRows.map((row) => (
+                    <tr key={row.key}>
+                      <td className="py-2 pr-3">
+                        <p className="font-medium text-slate-900">{row.siswaNama}</p>
+                        <p className="text-xs text-slate-500 font-mono">{row.siswaNis}</p>
+                      </td>
+                      <td className="py-2 pr-3">
+                        <Badge variant="secondary">{row.label}</Badge>
+                      </td>
+                      <td className="py-2 pr-3 text-xs text-slate-600">{row.detail}</td>
+                      <td className="py-2 pr-3 font-mono font-semibold">{row.nilai}</td>
+                      {canModify && (
+                        <td className="py-2 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={deletingKey === row.key}
+                            onClick={row.onDelete}
+                            className="h-7 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                            title="Hapus catatan nilai ini"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}

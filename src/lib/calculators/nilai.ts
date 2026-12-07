@@ -146,6 +146,16 @@ export async function recalculateNilaiMapelForStudent(
   const nilaiSTS = sts ? Number(sts.nilai) : null;
   const nilaiSAS = sas ? Number(sas.nilai) : null;
 
+  if (
+    rataFormatif === null &&
+    rataSumatifHarian === null &&
+    nilaiSTS === null &&
+    nilaiSAS === null
+  ) {
+    await tx.nilaiMapel.deleteMany({ where: params });
+    return null;
+  }
+
   const nilaiAkhir = computeNilaiAkhir(
     { rataFormatif, rataSumatifHarian, nilaiSTS, nilaiSAS },
     bobot

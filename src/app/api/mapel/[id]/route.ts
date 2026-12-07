@@ -5,6 +5,7 @@ import { requireApiAuth } from "@/lib/rbac/guard";
 import { mapelSchema } from "@/lib/validators/fase1";
 import { isValidJenjangKode } from "@/lib/config/jenjang";
 import { formatDeleteBlockingReasons } from "@/lib/validators/delete-guards";
+import { getFileStorage } from "@/lib/storage/storage";
 import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function PATCH(
@@ -97,22 +98,62 @@ export async function DELETE(
     { count: totalNilai, label: "data nilai siswa" },
   ]);
 
-  if (blockingMessage) {
+  const force = req.nextUrl.searchParams.get("force") === "true";
+
+  if (!force && blockingMessage) {
     return NextResponse.json({ error: blockingMessage }, { status: 409 });
   }
 
   try {
-    await prisma.mataPelajaran.delete({ where: { id } });
+    let tugasMediaKeys: string[] = [];
+    if (force) {
+      const tugasWithMedia = await prisma.tugas.findMany({
+        where: { mapelId: id, mediaKey: { not: null } },
+        select: { mediaKey: true },
+      });
+      tugasMediaKeys = tugasWithMedia
+        .map((t) => t.mediaKey)
+        .filter((k): k is string => Boolean(k));
+
+      await prisma.$transaction(async (tx) => {
+        await tx.jadwalMapel.deleteMany({ where: { mapelId: id } });
+        await tx.tugas.deleteMany({ where: { mapelId: id } });
+        await tx.jurnal.deleteMany({ where: { mapelId: id } });
+        await tx.bobotNilaiConfig.deleteMany({ where: { mapelId: id } });
+        await tx.nilaiFormatif.deleteMany({ where: { mapelId: id } });
+        await tx.nilaiSumatifHarian.deleteMany({ where: { mapelId: id } });
+        await tx.nilaiSTS.deleteMany({ where: { mapelId: id } });
+        await tx.nilaiSAS.deleteMany({ where: { mapelId: id } });
+        await tx.nilaiMapel.deleteMany({ where: { mapelId: id } });
+        await tx.mataPelajaran.delete({ where: { id } });
+      });
+
+      for (const mediaKey of tugasMediaKeys) {
+        try {
+          await getFileStorage().delete(mediaKey);
+        } catch {
+          // Abaikan bila lampiran sudah tidak ada di penyimpanan
+        }
+      }
+    } else {
+      await prisma.mataPelajaran.delete({ where: { id } });
+    }
 
     await writeAuditLog({
       userId: auth.user.id,
       aksi: "DELETE",
       entitas: "MataPelajaran",
       entitasId: id,
-      nilaiSebelum: { kode: existing.kode, nama: existing.nama, jenjang: existing.jenjang },
+      nilaiSebelum: {
+        kode: existing.kode,
+        nama: existing.nama,
+        jenjang: existing.jenjang,
+        force,
+        deletedRelations: force ? c : undefined,
+      },
     });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, forced: force });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError) {
       if (err.code === "P2003") {

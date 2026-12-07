@@ -55,3 +55,50 @@ export async function validateGradingContext(params: {
 
   return { tahunAjaranId: kelas.tahunAjaranId };
 }
+
+export async function validateGradeDeleteAccess(params: {
+  user: AuthUser;
+  siswaId: string;
+  mapelId: string;
+  tahunAjaranId: string;
+}): Promise<{ ok: true } | { error: NextResponse }> {
+  const [tahun, siswa] = await Promise.all([
+    prisma.tahunAjaran.findUnique({
+      where: { id: params.tahunAjaranId },
+      select: { nilaiTerkunci: true },
+    }),
+    prisma.siswa.findUnique({
+      where: { id: params.siswaId },
+      select: { kelasId: true },
+    }),
+  ]);
+
+  if (tahun?.nilaiTerkunci) {
+    return {
+      error: NextResponse.json(
+        { error: "Nilai pada semester ini sudah dikunci oleh Admin TU dan tidak dapat dihapus." },
+        { status: 409 }
+      ),
+    };
+  }
+
+  if (!siswa?.kelasId) {
+    return {
+      error: NextResponse.json(
+        { error: "Siswa belum terdaftar pada kelas aktif sehingga akses tidak dapat diverifikasi." },
+        { status: 403 }
+      ),
+    };
+  }
+
+  const scope = await verifyTeacherClassSubjectScope({
+    user: params.user,
+    kelasId: siswa.kelasId,
+    mapelId: params.mapelId,
+  });
+  if (!scope.allowed) {
+    return { error: NextResponse.json({ error: scope.reason }, { status: 403 }) };
+  }
+
+  return { ok: true };
+}

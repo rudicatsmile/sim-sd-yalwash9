@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { computeNilaiAkhir } from "@/lib/calculators/nilai";
+import { describe, expect, it, vi } from "vitest";
+import type { Prisma } from "@prisma/client";
+import {
+  computeNilaiAkhir,
+  recalculateNilaiMapelForStudent,
+} from "@/lib/calculators/nilai";
 import { bobotConfigSchema, formatifBulkSchema } from "@/lib/validators/fase3";
 
 describe("Fase 3 - Kalkulator Nilai & Validator Bobot", () => {
@@ -73,5 +77,33 @@ describe("Fase 3 - Kalkulator Nilai & Validator Bobot", () => {
         items: [{ siswaId: "s1", nilai: 105 }],
       }).success
     ).toBe(false);
+  });
+
+  it("menghapus baris NilaiMapel bila seluruh komponen nilai siswa telah dihapus", async () => {
+    const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
+    const upsert = vi.fn();
+
+    const mockTx = {
+      tahunAjaran: { findUnique: vi.fn().mockResolvedValue({ nilaiTerkunci: false }) },
+      mataPelajaran: { findUnique: vi.fn().mockResolvedValue({ jenjang: "7" }) },
+      bobotNilaiConfig: { findMany: vi.fn().mockResolvedValue([]) },
+      nilaiFormatif: { findMany: vi.fn().mockResolvedValue([]) },
+      nilaiSumatifHarian: { findMany: vi.fn().mockResolvedValue([]) },
+      nilaiSTS: { findUnique: vi.fn().mockResolvedValue(null) },
+      nilaiSAS: { findUnique: vi.fn().mockResolvedValue(null) },
+      nilaiMapel: { deleteMany, upsert },
+    } as unknown as Prisma.TransactionClient;
+
+    const result = await recalculateNilaiMapelForStudent(mockTx, {
+      siswaId: "s1",
+      mapelId: "m1",
+      tahunAjaranId: "t1",
+    });
+
+    expect(result).toBeNull();
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { siswaId: "s1", mapelId: "m1", tahunAjaranId: "t1" },
+    });
+    expect(upsert).not.toHaveBeenCalled();
   });
 });

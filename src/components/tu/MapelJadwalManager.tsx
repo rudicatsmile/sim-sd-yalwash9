@@ -154,6 +154,12 @@ export function MapelJadwalManager({
   const [editMapelError, setEditMapelError] = useState<string | null>(null);
   const [filterMapelJenjang, setFilterMapelJenjang] = useState<string>("ALL");
 
+  // Modal Hapus Paksa Mata Pelajaran
+  const [forceDeleteMapel, setForceDeleteMapel] = useState<MapelItem | null>(null);
+  const [forceDeleteConfirmed, setForceDeleteConfirmed] = useState(false);
+  const [forceDeleteSubmitting, setForceDeleteSubmitting] = useState(false);
+  const [forceDeleteError, setForceDeleteError] = useState<string | null>(null);
+
   // Form Mapel
   const [mapelKode, setMapelKode] = useState("");
   const [mapelNama, setMapelNama] = useState("");
@@ -473,18 +479,66 @@ export function MapelJadwalManager({
     }
   }
 
-  async function handleDeleteMapel(id: string, nama: string) {
-    if (!window.confirm(`Yakin ingin menghapus mata pelajaran "${nama}"?`)) return;
+  async function handleDeleteMapel(m: MapelItem) {
+    const mc = m._count;
+    const nilaiCount =
+      (mc?.nilaiFormatif ?? 0) +
+      (mc?.nilaiSumatif ?? 0) +
+      (mc?.nilaiSTS ?? 0) +
+      (mc?.nilaiSAS ?? 0) +
+      (mc?.nilaiMapel ?? 0);
+    const usageCount =
+      (mc?.jadwal ?? 0) + (mc?.tugas ?? 0) + (mc?.jurnal ?? 0) + nilaiCount;
+
+    if (usageCount > 0) {
+      setForceDeleteMapel(m);
+      setForceDeleteConfirmed(false);
+      setForceDeleteError(null);
+      return;
+    }
+
+    if (!window.confirm(`Yakin ingin menghapus mata pelajaran "${m.nama}"?`)) return;
     setError(null);
     setSuccess(null);
-    const res = await fetch(`/api/mapel/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/mapel/${m.id}`, { method: "DELETE" });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 409) {
+        setForceDeleteMapel(m);
+        setForceDeleteConfirmed(false);
+        setForceDeleteError(json.error || null);
+        return;
+      }
       setError(json.error || "Gagal menghapus mata pelajaran.");
       return;
     }
-    setSuccess(`Mata pelajaran "${nama}" berhasil dihapus.`);
+    setSuccess(`Mata pelajaran "${m.nama}" berhasil dihapus.`);
     await refreshAll();
+  }
+
+  async function handleConfirmForceDeleteMapel() {
+    if (!forceDeleteMapel || !forceDeleteConfirmed) return;
+    setForceDeleteError(null);
+    setForceDeleteSubmitting(true);
+    try {
+      const res = await fetch(`/api/mapel/${forceDeleteMapel.id}?force=true`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setForceDeleteError(json.error || "Gagal menghapus paksa mata pelajaran.");
+        return;
+      }
+      const deletedName = forceDeleteMapel.nama;
+      setForceDeleteMapel(null);
+      setForceDeleteConfirmed(false);
+      setSuccess(
+        `Mata pelajaran "${deletedName}" beserta seluruh data terkait berhasil dihapus permanen.`
+      );
+      await refreshAll();
+    } finally {
+      setForceDeleteSubmitting(false);
+    }
   }
 
   async function handleCreateJadwal(e: React.FormEvent) {
@@ -1050,10 +1104,10 @@ export function MapelJadwalManager({
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
-                                onClick={() => handleDeleteMapel(m.id, m.nama)}
+                                onClick={() => handleDeleteMapel(m)}
                                 title={
                                   usageCount > 0
-                                    ? "Tidak dapat dihapus selama masih terhubung dengan jadwal/tugas/jurnal/nilai"
+                                    ? "Masih terhubung dengan jadwal/tugas/jurnal/nilai — klik untuk opsi Hapus Paksa"
                                     : "Hapus Mata Pelajaran"
                                 }
                               >
@@ -1641,6 +1695,85 @@ export function MapelJadwalManager({
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Paksa Mata Pelajaran */}
+      {forceDeleteMapel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-red-700 flex items-center gap-2">
+                <Trash2 className="h-4 w-4" />
+                Hapus Paksa Mata Pelajaran
+              </h3>
+              <button
+                type="button"
+                onClick={() => setForceDeleteMapel(null)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {forceDeleteError && <Alert variant="error">{forceDeleteError}</Alert>}
+
+            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900 space-y-1.5">
+              <p className="font-semibold">
+                Mata pelajaran &quot;{forceDeleteMapel.nama}&quot; ({forceDeleteMapel.kode}) masih memiliki relasi aktif:
+              </p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                <li>Jadwal pelajaran: {forceDeleteMapel._count?.jadwal ?? 0}</li>
+                <li>Tugas siswa: {forceDeleteMapel._count?.tugas ?? 0}</li>
+                <li>Jurnal mengajar: {forceDeleteMapel._count?.jurnal ?? 0}</li>
+                <li>
+                  Data nilai siswa:{" "}
+                  {(forceDeleteMapel._count?.nilaiFormatif ?? 0) +
+                    (forceDeleteMapel._count?.nilaiSumatif ?? 0) +
+                    (forceDeleteMapel._count?.nilaiSTS ?? 0) +
+                    (forceDeleteMapel._count?.nilaiSAS ?? 0) +
+                    (forceDeleteMapel._count?.nilaiMapel ?? 0)}
+                </li>
+              </ul>
+              <p className="pt-1">
+                Hapus paksa akan menghapus mata pelajaran ini <strong>beserta seluruh jadwal, tugas, jurnal, konfigurasi bobot, dan nilai siswa terkait secara permanen</strong>.
+              </p>
+            </div>
+
+            <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={forceDeleteConfirmed}
+                onChange={(e) => setForceDeleteConfirmed(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-500"
+              />
+              <span>
+                Saya mengerti risiko ini dan tetap ingin menghapus paksa mata pelajaran{" "}
+                <strong>{forceDeleteMapel.nama}</strong> beserta seluruh data terkait.
+              </span>
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setForceDeleteMapel(null)}
+                disabled={forceDeleteSubmitting}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleConfirmForceDeleteMapel}
+                disabled={!forceDeleteConfirmed || forceDeleteSubmitting}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {forceDeleteSubmitting ? "Menghapus Paksa..." : "Hapus Paksa Semua"}
+              </Button>
+            </div>
           </div>
         </div>
       )}
