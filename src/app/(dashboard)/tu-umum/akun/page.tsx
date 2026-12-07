@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { AkunWaliManager } from "@/components/tu/AkunWaliManager";
 
+export const dynamic = "force-dynamic";
+
 export default async function TuAkunPage() {
   const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
 
@@ -61,6 +63,7 @@ export default async function TuAkunPage() {
           nama: s.nama,
           kelasNama: s.kelas?.nama ?? "-",
         }))}
+        currentUserId={user.id}
         currentUserRole={user.peran}
       />
     </DashboardShell>

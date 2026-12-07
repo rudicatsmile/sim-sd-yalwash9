@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatDeleteBlockingReasons } from "@/lib/validators/delete-guards";
 import { canUserDeleteTugasOrJurnal } from "@/lib/rbac/tugas-jurnal-auth";
+import { updateUserSchema } from "@/lib/validators/fase1";
 
 describe("delete-guards helper", () => {
   it("mengembalikan null ketika seluruh relasi bernilai nol", () => {
@@ -81,5 +82,26 @@ describe("delete-guards helper", () => {
         readOnly: true,
       })
     ).toBe(false);
+  });
+
+  it("memvalidasi pembaruan akun pengguna dan pesan penolakan hapus akun yang berelasi", () => {
+    const validUpdate = updateUserSchema.safeParse({
+      nama: "Budi Santoso",
+      kontak: "081234567890",
+      peran: "GURU_KELAS",
+      statusAktif: true,
+      waConsent: true,
+    });
+    expect(validUpdate.success).toBe(true);
+
+    const invalidPeran = updateUserSchema.safeParse({ peran: "ADMIN_PALSU" });
+    expect(invalidPeran.success).toBe(false);
+
+    const blockUser = formatDeleteBlockingReasons('Akun "Budi" (guru_budi)', [
+      { count: 2, label: "jadwal pelajaran" },
+      { count: 0, label: "catatan absensi" },
+      { count: 5, label: "data nilai siswa" },
+    ]);
+    expect(blockUser).toContain("2 jadwal pelajaran dan 5 data nilai siswa");
   });
 });

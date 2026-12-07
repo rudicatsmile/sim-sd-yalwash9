@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Pencil, Trash2, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -44,17 +45,37 @@ export function AkunWaliManager({
   initialUsers,
   initialRelasi,
   siswaList,
+  currentUserId,
   currentUserRole,
 }: {
   initialUsers: UserRow[];
   initialRelasi: RelasiRow[];
   siswaList: SiswaOption[];
+  currentUserId?: string;
   currentUserRole: string;
 }) {
   const [users, setUsers] = useState(initialUsers);
   const [relasiList, setRelasiList] = useState(initialRelasi);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  // Edit User Modal State
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
+  const [editNama, setEditNama] = useState("");
+  const [editKontak, setEditKontak] = useState("");
+  const [editPeran, setEditPeran] = useState("ORANG_TUA");
+  const [editStatusAktif, setEditStatusAktif] = useState(true);
+  const [editWaConsent, setEditWaConsent] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSubmitting, setEditSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (error || success) {
+      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [error, success]);
 
   // Relasi Wali State
   const [relUserId, setRelUserId] = useState(
@@ -138,6 +159,72 @@ export function AkunWaliManager({
     setSuccess(`Kata sandi untuk ${u.username} berhasil direset.`);
   }
 
+  function startEditUser(u: UserRow) {
+    setEditingUser(u);
+    setEditNama(u.nama);
+    setEditKontak(u.kontak ?? "");
+    setEditPeran(u.peran);
+    setEditStatusAktif(u.statusAktif);
+    setEditWaConsent(u.waConsent);
+    setEditError(null);
+  }
+
+  async function handleSaveEditUser(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingUser) return;
+    setEditError(null);
+    setEditSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/users/${editingUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nama: editNama.trim(),
+          kontak: editKontak.trim() || null,
+          peran: editingUser.id === currentUserId ? undefined : editPeran,
+          statusAktif: editingUser.id === currentUserId ? undefined : editStatusAktif,
+          waConsent: editWaConsent,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEditError(json.error || "Gagal memperbarui data akun.");
+        return;
+      }
+      const updatedUsername = editingUser.username;
+      setEditingUser(null);
+      setSuccess(`Data akun ${updatedUsername} berhasil diperbarui.`);
+      await refreshAll();
+    } finally {
+      setEditSubmitting(false);
+    }
+  }
+
+  async function handleDeleteUser(u: UserRow) {
+    if (
+      !window.confirm(
+        `Yakin ingin menghapus akun "${u.nama}" (${u.username})?\n\nAkun yang sudah memiliki riwayat transaksi (absensi, nilai, tabungan, pembayaran, jadwal, atau keagamaan) tidak dapat dihapus dan sebaiknya dinonaktifkan saja.`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setSuccess(null);
+    setDeletingId(u.id);
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || "Gagal menghapus akun pengguna.");
+        return;
+      }
+      setSuccess(`Akun ${u.username} berhasil dihapus.`);
+      await refreshAll();
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   async function handleCreateRelasi(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -174,8 +261,10 @@ export function AkunWaliManager({
 
   return (
     <div className="space-y-6">
-      {error && <Alert variant="error">{error}</Alert>}
-      {success && <Alert variant="success">{success}</Alert>}
+      <div ref={feedbackRef} className="space-y-2">
+        {error && <Alert variant="error">{error}</Alert>}
+        {success && <Alert variant="success">{success}</Alert>}
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
@@ -327,7 +416,12 @@ export function AkunWaliManager({
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td className="py-2.5 pr-4 font-mono text-xs">{u.username}</td>
-                    <td className="py-2.5 pr-4 font-medium">{u.nama}</td>
+                    <td className="py-2.5 pr-4">
+                      <p className="font-medium text-slate-900">{u.nama}</p>
+                      {u.kontak && (
+                        <p className="text-xs text-slate-500">WA: {u.kontak}</p>
+                      )}
+                    </td>
                     <td className="py-2.5 pr-4">
                       <Badge variant="secondary">{u.peran}</Badge>
                     </td>
@@ -336,17 +430,55 @@ export function AkunWaliManager({
                         {u.statusAktif ? "Aktif" : "Nonaktif"}
                       </Badge>
                     </td>
-                    <td className="py-2.5 flex flex-wrap gap-2">
+                    <td className="py-2.5 flex flex-wrap items-center gap-1.5">
                       {currentUserRole !== "SUPER_ADMIN" && u.peran === "SUPER_ADMIN" ? (
                         <span className="text-xs text-slate-400">Khusus Super Admin</span>
                       ) : (
                         <>
-                          <Button variant="outline" size="sm" onClick={() => toggleStatus(u)}>
-                            {u.statusAktif ? "Nonaktifkan" : "Aktifkan"}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => startEditUser(u)}
+                            className="h-7 px-2.5 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                            title="Edit Akun Pengguna"
+                          >
+                            <Pencil className="h-3.5 w-3.5 mr-1" />
+                            Edit
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => handleResetPassword(u)}>
+                          {u.id !== currentUserId && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => toggleStatus(u)}
+                              className="h-7 px-2.5 text-xs"
+                            >
+                              {u.statusAktif ? "Nonaktifkan" : "Aktifkan"}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleResetPassword(u)}
+                            className="h-7 px-2.5 text-xs"
+                          >
                             Reset Sandi
                           </Button>
+                          {u.id !== currentUserId && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={deletingId === u.id}
+                              onClick={() => handleDeleteUser(u)}
+                              className="h-7 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                              title="Hapus Akun Pengguna"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </>
                       )}
                     </td>
@@ -357,6 +489,118 @@ export function AkunWaliManager({
           </div>
         </CardContent>
       </Card>
+
+      {/* Modal Edit Akun Pengguna */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-blue-600" />
+                Edit Akun Pengguna
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="mt-3">
+                <Alert variant="error">{editError}</Alert>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveEditUser} className="mt-4 space-y-3.5">
+              <div className="space-y-1">
+                <Label>Username</Label>
+                <Input value={editingUser.username} disabled className="bg-slate-50 font-mono text-xs" />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="edit-user-nama">Nama Lengkap *</Label>
+                <Input
+                  id="edit-user-nama"
+                  value={editNama}
+                  onChange={(e) => setEditNama(e.target.value)}
+                  required
+                  minLength={2}
+                  maxLength={120}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="edit-user-kontak">No. WhatsApp / Kontak</Label>
+                  <Input
+                    id="edit-user-kontak"
+                    value={editKontak}
+                    onChange={(e) => setEditKontak(e.target.value)}
+                    placeholder="081234567890"
+                    maxLength={32}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="edit-user-peran">Peran *</Label>
+                  <SelectField
+                    id="edit-user-peran"
+                    value={editPeran}
+                    onChange={(e) => setEditPeran(e.target.value)}
+                    disabled={editingUser.id === currentUserId}
+                  >
+                    {PERAN_VALUES.filter(
+                      (p) => currentUserRole === "SUPER_ADMIN" || p !== "SUPER_ADMIN"
+                    ).map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </SelectField>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={editStatusAktif}
+                    onChange={(e) => setEditStatusAktif(e.target.checked)}
+                    disabled={editingUser.id === currentUserId}
+                  />
+                  Status akun aktif (dapat masuk ke sistem)
+                </label>
+
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={editWaConsent}
+                    onChange={(e) => setEditWaConsent(e.target.checked)}
+                  />
+                  Penerima menyetujui pengiriman notifikasi WhatsApp
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingUser(null)}
+                  disabled={editSubmitting}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" size="sm" disabled={editSubmitting}>
+                  {editSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
