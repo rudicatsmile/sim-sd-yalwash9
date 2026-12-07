@@ -5,6 +5,7 @@ import {
   ensureJenjangTableAndSeeded,
   JENJANG_PRESETS,
   jenjangCreateSchema,
+  syncDefaultKelasForActiveJenjang,
   type JenjangPresetKey,
 } from "@/lib/config/jenjang";
 import { writeAuditLog } from "@/lib/audit/audit";
@@ -78,6 +79,7 @@ export async function POST(req: NextRequest) {
       where: { kode: { in: presetItems.map((p) => p.kode) } },
       data: { isAktif: true },
     });
+    await syncDefaultKelasForActiveJenjang();
 
     await writeAuditLog({
       userId: auth.user.id,
@@ -117,6 +119,10 @@ export async function POST(req: NextRequest) {
       isAktif: parsed.data.isAktif,
     },
   });
+
+  if (created.isAktif) {
+    await syncDefaultKelasForActiveJenjang();
+  }
 
   await writeAuditLog({
     userId: auth.user.id,

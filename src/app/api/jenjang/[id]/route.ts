@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiAuth } from "@/lib/rbac/guard";
-import { ensureJenjangTableAndSeeded, jenjangUpdateSchema } from "@/lib/config/jenjang";
+import {
+  ensureJenjangTableAndSeeded,
+  jenjangUpdateSchema,
+  syncDefaultKelasForActiveJenjang,
+} from "@/lib/config/jenjang";
 import { writeAuditLog } from "@/lib/audit/audit";
 
 export async function PATCH(
@@ -68,6 +72,10 @@ export async function PATCH(
 
     return saved;
   });
+
+  if (updated.isAktif) {
+    await syncDefaultKelasForActiveJenjang();
+  }
 
   await writeAuditLog({
     userId: auth.user.id,

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { checkParentStudentRelation, requireApiAuth } from "@/lib/rbac/guard";
 import { siswaSchema } from "@/lib/validators/fase1";
 import { writeAuditLog } from "@/lib/audit/audit";
+import { isValidJenjangKode } from "@/lib/config/jenjang";
 
 export async function GET(
   req: NextRequest,
@@ -81,6 +82,27 @@ export async function PATCH(
     }
   }
 
+  const nextKelasId =
+    parsed.data.kelasId === undefined ? undefined : parsed.data.kelasId?.trim() || null;
+  if (nextKelasId && nextKelasId !== existing.kelasId) {
+    const kelasTarget = await prisma.kelas.findUnique({
+      where: { id: nextKelasId },
+      select: { id: true, jenjang: true },
+    });
+    if (!kelasTarget) {
+      return NextResponse.json(
+        { error: "Kelas yang dipilih tidak ditemukan." },
+        { status: 400 }
+      );
+    }
+    if (!(await isValidJenjangKode(kelasTarget.jenjang))) {
+      return NextResponse.json(
+        { error: "Kelas yang dipilih berasal dari jenjang yang sedang nonaktif di Master Data Jenjang." },
+        { status: 400 }
+      );
+    }
+  }
+
   const updated = await prisma.siswa.update({
     where: { id },
     data: {
@@ -93,7 +115,7 @@ export async function PATCH(
       alamat: parsed.data.alamat,
       namaAyah: parsed.data.namaAyah,
       namaIbu: parsed.data.namaIbu,
-      kelasId: parsed.data.kelasId === undefined ? undefined : parsed.data.kelasId || null,
+      kelasId: nextKelasId,
     },
     include: {
       kelas: { select: { id: true, nama: true, jenjang: true } },

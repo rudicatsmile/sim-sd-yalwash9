@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db/prisma";
 import { requireApiAuth } from "@/lib/rbac/guard";
 import { siswaSchema } from "@/lib/validators/fase1";
 import { writeAuditLog } from "@/lib/audit/audit";
+import { getActiveKelasOptionsForActiveTahun } from "@/lib/config/jenjang";
+import { formatKelasShortLabel } from "@/lib/config/kelas-label";
 
 export interface ImportFailedRow {
   baris: number;
@@ -89,11 +91,18 @@ export async function POST(req: NextRequest) {
     if (key) colIndexByKey.set(key, colNumber);
   });
 
-  const kelasList = await prisma.kelas.findMany({
-    where: { tahunAjaran: { isAktif: true } },
-    select: { id: true, nama: true },
-  });
-  const kelasByName = new Map(kelasList.map((k) => [k.nama.trim().toLowerCase(), k.id]));
+  const activeKelasList = await getActiveKelasOptionsForActiveTahun({ sync: true });
+  const kelasByName = new Map<string, string>();
+  for (const k of activeKelasList) {
+    kelasByName.set(k.nama.trim().toLowerCase(), k.id);
+    kelasByName.set(formatKelasShortLabel(k.nama).trim().toLowerCase(), k.id);
+    if (k.jenjangNama?.trim()) {
+      const key = k.jenjangNama.trim().toLowerCase();
+      if (!kelasByName.has(key)) {
+        kelasByName.set(key, k.id);
+      }
+    }
+  }
 
   const existingStudents = await prisma.siswa.findMany({
     select: { nis: true, nisn: true },

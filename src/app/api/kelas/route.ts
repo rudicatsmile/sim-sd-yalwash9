@@ -2,7 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiAuth } from "@/lib/rbac/guard";
 import { kelasSchema } from "@/lib/validators/fase1";
-import { isValidJenjangKode } from "@/lib/config/jenjang";
+import {
+  getJenjangList,
+  isValidJenjangKode,
+  syncDefaultKelasForActiveJenjang,
+} from "@/lib/config/jenjang";
+import { filterAndMapActiveKelas } from "@/lib/config/kelas-label";
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth(req, [
@@ -17,10 +22,17 @@ export async function GET(req: NextRequest) {
 
   const tahunAjaranId = req.nextUrl.searchParams.get("tahunAjaranId");
   const mineOnly = req.nextUrl.searchParams.get("mine") === "true";
+  const activeJenjangOnly = req.nextUrl.searchParams.get("activeJenjangOnly") === "true";
+  const activeTahunOnly = req.nextUrl.searchParams.get("activeTahunOnly") === "true";
+  const sync = req.nextUrl.searchParams.get("sync") === "true";
+
+  if (sync) {
+    await syncDefaultKelasForActiveJenjang();
+  }
 
   const list = await prisma.kelas.findMany({
     where: {
-      ...(tahunAjaranId ? { tahunAjaranId } : {}),
+      ...(tahunAjaranId ? { tahunAjaranId } : activeTahunOnly ? { tahunAjaran: { isAktif: true } } : {}),
       ...(mineOnly && auth.user.peran === "GURU_KELAS"
         ? { waliKelasId: auth.user.id }
         : {}),
@@ -32,6 +44,11 @@ export async function GET(req: NextRequest) {
     },
     orderBy: [{ jenjang: "asc" }, { nama: "asc" }],
   });
+
+  if (activeJenjangOnly) {
+    const activeJenjangs = await getJenjangList({ onlyActive: true });
+    return NextResponse.json({ data: filterAndMapActiveKelas(list, activeJenjangs) });
+  }
 
   return NextResponse.json({ data: list });
 }

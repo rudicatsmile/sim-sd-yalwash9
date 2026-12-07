@@ -1,11 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { Plus, Upload, Pencil, Trash2, X, Search, Users, GraduationCap, FileSpreadsheet } from "lucide-react";
 import { siswaSchema } from "@/lib/validators/fase1";
+import {
+  buildEditKelasOptions,
+  formatKelasOptionLabel,
+  formatKelasShortLabel,
+  type KelasOptionItem,
+} from "@/lib/config/kelas-label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,12 +21,6 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 
 type SiswaFormValues = z.infer<typeof siswaSchema>;
-
-interface KelasOption {
-  id: string;
-  nama: string;
-  jenjang: string;
-}
 
 interface SiswaRow {
   id: string;
@@ -50,10 +50,11 @@ export function SiswaManager({
   readOnly = false,
 }: {
   initialSiswa: SiswaRow[];
-  kelasList: KelasOption[];
+  kelasList: KelasOptionItem[];
   readOnly?: boolean;
 }) {
   const [siswaList, setSiswaList] = useState<SiswaRow[]>(initialSiswa);
+  const [kelasOptions, setKelasOptions] = useState<KelasOptionItem[]>(kelasList);
   const [search, setSearch] = useState("");
   const [filterKelas, setFilterKelas] = useState("ALL");
   const [serverError, setServerError] = useState<string | null>(null);
@@ -63,7 +64,16 @@ export function SiswaManager({
   const [openCreateModal, setOpenCreateModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [editSiswaId, setEditSiswaId] = useState<string | null>(null);
+  const [editCurrentKelas, setEditCurrentKelas] = useState<{
+    id: string;
+    nama: string;
+    jenjang: string;
+  } | null>(null);
   const [openImportModal, setOpenImportModal] = useState(false);
+
+  useEffect(() => {
+    setKelasOptions(kelasList);
+  }, [kelasList]);
 
   // Import State
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -96,10 +106,18 @@ export function SiswaManager({
     mode: "onChange",
   });
 
-  async function refreshSiswa() {
-    const res = await fetch("/api/siswa");
-    const json = await res.json();
+  async function refreshKelasOptions() {
+    const res = await fetch("/api/kelas?activeJenjangOnly=true&activeTahunOnly=true&sync=true");
+    const json = await res.json().catch(() => ({}));
     if (res.ok && Array.isArray(json.data)) {
+      setKelasOptions(json.data);
+    }
+  }
+
+  async function refreshSiswa() {
+    const [resSiswa] = await Promise.all([fetch("/api/siswa"), refreshKelasOptions()]);
+    const json = await resSiswa.json().catch(() => ({}));
+    if (resSiswa.ok && Array.isArray(json.data)) {
       setSiswaList(json.data);
     }
   }
@@ -128,6 +146,7 @@ export function SiswaManager({
 
   function startEditSiswa(s: SiswaRow) {
     setEditSiswaId(s.id);
+    setEditCurrentKelas(s.kelas);
     resetEdit({
       nis: s.nis,
       nisn: s.nisn,
@@ -142,6 +161,7 @@ export function SiswaManager({
     });
     setServerError(null);
     setOpenEditModal(true);
+    void refreshKelasOptions();
   }
 
   async function onUpdateSiswa(values: SiswaFormValues) {
@@ -219,6 +239,29 @@ export function SiswaManager({
     }
   }
 
+  const editKelasOptions = useMemo(
+    () => buildEditKelasOptions(kelasOptions, editCurrentKelas),
+    [kelasOptions, editCurrentKelas]
+  );
+
+  const filterKelasOptions = useMemo(() => {
+    const map = new Map<string, KelasOptionItem>();
+    for (const k of kelasOptions) {
+      map.set(k.id, k);
+    }
+    for (const s of siswaList) {
+      if (s.kelas && !map.has(s.kelas.id)) {
+        map.set(s.kelas.id, {
+          id: s.kelas.id,
+          nama: s.kelas.nama,
+          jenjang: s.kelas.jenjang,
+          isLegacyInactive: true,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [kelasOptions, siswaList]);
+
   const filtered = siswaList.filter((s) => {
     const matchKelas =
       filterKelas === "ALL"
@@ -277,13 +320,15 @@ export function SiswaManager({
             <SelectField
               value={filterKelas}
               onChange={(e) => setFilterKelas(e.target.value)}
-              className="h-8 text-xs w-36"
+              className="h-8 text-xs w-40"
             >
               <option value="ALL">Semua Kelas</option>
               <option value="NONE">Belum Masuk Kelas</option>
-              {kelasList.map((k) => (
+              {filterKelasOptions.map((k) => (
                 <option key={k.id} value={k.id}>
-                  Kelas {k.nama}
+                  {k.isLegacyInactive
+                    ? `${formatKelasShortLabel(k.nama)} (Jenjang Nonaktif)`
+                    : formatKelasShortLabel(k.nama)}
                 </option>
               ))}
             </SelectField>
@@ -311,6 +356,7 @@ export function SiswaManager({
                   onClick={() => {
                     resetCreate({ jenisKelamin: "L", kelasId: "" });
                     setOpenCreateModal(true);
+                    void refreshKelasOptions();
                   }}
                   className="h-8 text-xs bg-blue-600 hover:bg-blue-700 shadow-sm"
                 >
@@ -363,7 +409,7 @@ export function SiswaManager({
                       <td className="py-2.5 px-4">
                         {s.kelas ? (
                           <Badge variant="secondary" className="text-xs">
-                            Kelas {s.kelas.nama}
+                            {formatKelasShortLabel(s.kelas.nama)}
                           </Badge>
                         ) : (
                           <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
@@ -474,12 +520,17 @@ export function SiswaManager({
                       <Label htmlFor="create-kelasId">Kelas</Label>
                       <SelectField id="create-kelasId" {...registerCreate("kelasId")}>
                         <option value="">-- Pilih Kelas --</option>
-                        {kelasList.map((k) => (
+                        {kelasOptions.map((k) => (
                           <option key={k.id} value={k.id}>
-                            Kelas {k.nama} (Jenjang {k.jenjang})
+                            {formatKelasOptionLabel(k)}
                           </option>
                         ))}
                       </SelectField>
+                      {kelasOptions.length === 0 && (
+                        <p className="text-[11px] text-amber-700">
+                          Belum ada kelas pada jenjang aktif. Atur di /tu-umum/mapel-jadwal.
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -619,9 +670,9 @@ export function SiswaManager({
                       <Label htmlFor="edit-kelasId">Kelas</Label>
                       <SelectField id="edit-kelasId" {...registerEdit("kelasId")}>
                         <option value="">-- Belum Masuk Kelas --</option>
-                        {kelasList.map((k) => (
+                        {editKelasOptions.map((k) => (
                           <option key={k.id} value={k.id}>
-                            Kelas {k.nama} (Jenjang {k.jenjang})
+                            {formatKelasOptionLabel(k)}
                           </option>
                         ))}
                       </SelectField>

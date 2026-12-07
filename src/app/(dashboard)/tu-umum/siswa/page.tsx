@@ -2,6 +2,9 @@ import { requirePageRole } from "@/lib/rbac/guard";
 import { prisma } from "@/lib/db/prisma";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { SiswaManager } from "@/components/tu/SiswaManager";
+import { getActiveKelasOptionsForActiveTahun } from "@/lib/config/jenjang";
+
+export const dynamic = "force-dynamic";
 
 export default async function TuUmumSiswaPage() {
   const user = await requirePageRole(["TU_UMUM", "SUPER_ADMIN"]);
@@ -11,11 +14,7 @@ export default async function TuUmumSiswaPage() {
       include: { kelas: { select: { id: true, nama: true, jenjang: true } } },
       orderBy: [{ nama: "asc" }],
     }),
-    prisma.kelas.findMany({
-      where: { tahunAjaran: { isAktif: true } },
-      select: { id: true, nama: true, jenjang: true },
-      orderBy: [{ jenjang: "asc" }, { nama: "asc" }],
-    }),
+    getActiveKelasOptionsForActiveTahun({ sync: true }),
   ]);
 
   const serialized = siswaList.map((s) => ({

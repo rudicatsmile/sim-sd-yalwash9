@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
+import {
+  filterAndMapActiveKelas,
+  type KelasOptionItem,
+} from "@/lib/config/kelas-label";
 
 export interface JenjangItem {
   id: string;
@@ -145,4 +149,87 @@ export async function isValidJenjangKode(kode: string): Promise<boolean> {
     select: { id: true, isAktif: true },
   });
   return Boolean(found && found.isAktif);
+}
+
+/**
+ * Pastikan setiap Jenjang aktif memiliki minimal satu rombel Kelas default di Tahun Ajaran aktif.
+ * Menggunakan kode jenjang sebagai nama kelas default hanya jika jenjang tersebut belum punya kelas sama sekali.
+ */
+export async function syncDefaultKelasForActiveJenjang(): Promise<number> {
+  try {
+    await ensureJenjangTableAndSeeded();
+    const activeTahun = await prisma.tahunAjaran.findFirst({
+      where: { isAktif: true },
+      orderBy: [{ updatedAt: "desc" }],
+      select: { id: true },
+    });
+    if (!activeTahun) return 0;
+
+    const [activeJenjangs, existingKelas] = await Promise.all([
+      prisma.jenjang.findMany({
+        where: { isAktif: true },
+        orderBy: [{ urutan: "asc" }, { kode: "asc" }],
+        select: { kode: true, nama: true },
+      }),
+      prisma.kelas.findMany({
+        where: { tahunAjaranId: activeTahun.id },
+        select: { nama: true, jenjang: true },
+      }),
+    ]);
+
+    const jenjangsWithKelas = new Set(existingKelas.map((k) => k.jenjang.trim()));
+    const existingNamaLower = new Set(existingKelas.map((k) => k.nama.trim().toLowerCase()));
+
+    const toCreate: Array<{
+      nama: string;
+      jenjang: string;
+      tahunAjaranId: string;
+    }> = [];
+
+    for (const j of activeJenjangs) {
+      const kode = j.kode.trim();
+      if (!kode || jenjangsWithKelas.has(kode)) continue;
+      if (existingNamaLower.has(kode.toLowerCase())) continue;
+
+      toCreate.push({
+        nama: kode,
+        jenjang: kode,
+        tahunAjaranId: activeTahun.id,
+      });
+      jenjangsWithKelas.add(kode);
+      existingNamaLower.add(kode.toLowerCase());
+    }
+
+    if (toCreate.length === 0) return 0;
+
+    const result = await prisma.kelas.createMany({
+      data: toCreate,
+      skipDuplicates: true,
+    });
+    return result.count;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Ambil daftar Kelas pada Tahun Ajaran aktif yang jenjangnya berstatus Aktif,
+ * terurut sesuai urutan Master Data Jenjang lalu nama kelas.
+ */
+export async function getActiveKelasOptionsForActiveTahun(options?: {
+  sync?: boolean;
+}): Promise<KelasOptionItem[]> {
+  if (options?.sync !== false) {
+    await syncDefaultKelasForActiveJenjang();
+  }
+
+  const [jenjangList, kelasList] = await Promise.all([
+    getJenjangList({ onlyActive: true }),
+    prisma.kelas.findMany({
+      where: { tahunAjaran: { isAktif: true } },
+      select: { id: true, nama: true, jenjang: true },
+    }),
+  ]);
+
+  return filterAndMapActiveKelas(kelasList, jenjangList);
 }
