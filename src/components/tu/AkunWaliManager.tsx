@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Pencil, Trash2, X } from "lucide-react";
+import { Download, FileSpreadsheet, Pencil, Trash2, Upload, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -41,6 +41,14 @@ interface RelasiRow {
   siswa: { id: string; nis: string; nama: string; kelas: { nama: string } | null };
 }
 
+interface UserImportReport {
+  totalBaris: number;
+  berhasilCount: number;
+  relasiCount: number;
+  gagalCount: number;
+  barisGagal: Array<{ baris: number; username: string; nama: string; alasan: string }>;
+}
+
 export function AkunWaliManager({
   initialUsers,
   initialRelasi,
@@ -70,6 +78,13 @@ export function AkunWaliManager({
   const [editWaConsent, setEditWaConsent] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
+
+  // Import User Modal State
+  const [openImportModal, setOpenImportModal] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importReport, setImportReport] = useState<UserImportReport | null>(null);
 
   useEffect(() => {
     if (error || success) {
@@ -225,6 +240,41 @@ export function AkunWaliManager({
     }
   }
 
+  async function handleImportUsers(e: React.FormEvent) {
+    e.preventDefault();
+    if (!importFile) {
+      setImportError("Pilih berkas Excel (.xlsx) atau CSV (.csv) terlebih dahulu.");
+      return;
+    }
+    setImportError(null);
+    setError(null);
+    setSuccess(null);
+    setImporting(true);
+    setImportReport(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", importFile);
+      const res = await fetch("/api/admin/users/import", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setImportError(json.error || "Gagal mengimpor berkas akun pengguna.");
+        return;
+      }
+      setImportReport(json);
+      const relasiInfo = json.relasiCount > 0 ? `, ${json.relasiCount} relasi wali-siswa ditautkan` : "";
+      setSuccess(
+        `Impor akun selesai: ${json.berhasilCount} akun berhasil dibuat${relasiInfo}, ${json.gagalCount} baris gagal.`
+      );
+      await refreshAll();
+    } finally {
+      setImporting(false);
+    }
+  }
+
   async function handleCreateRelasi(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -268,8 +318,23 @@ export function AkunWaliManager({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle>Buat Akun Pengguna Baru (FR-AUTH-04)</CardTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setImportFile(null);
+                setImportError(null);
+                setImportReport(null);
+                setOpenImportModal(true);
+              }}
+              className="h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+            >
+              <Upload className="h-3.5 w-3.5 mr-1.5" />
+              Impor Excel / CSV
+            </Button>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onCreateUser)} className="space-y-3" noValidate>
@@ -598,6 +663,143 @@ export function AkunWaliManager({
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Impor Akun Pengguna (Excel / CSV) */}
+      {openImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+                Impor Akun Pengguna Baru
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOpenImportModal(false)}
+                className="text-slate-400 hover:text-slate-600 rounded-md p-1 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {importError && <Alert variant="error">{importError}</Alert>}
+
+              <div className="rounded-md bg-emerald-50 p-3 text-xs text-emerald-900 border border-emerald-200 space-y-2">
+                <p className="font-semibold">1. Unduh Template Resmi:</p>
+                <p className="text-[11px] text-emerald-800">
+                  Role default adalah <strong>ORANG_TUA</strong>. Template Excel sudah dilengkapi lembar{" "}
+                  <strong>Panduan Pengisian</strong>.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-0.5">
+                  <a
+                    href="/api/admin/users/template?format=xlsx"
+                    download="template-impor-akun.xlsx"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-medium text-white shadow-sm hover:bg-emerald-800 transition"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download Template Excel (.xlsx)
+                  </a>
+                  <a
+                    href="/api/admin/users/template?format=csv"
+                    download="template-impor-akun.csv"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download Template CSV
+                  </a>
+                </div>
+              </div>
+
+              <div className="rounded-md bg-blue-50 p-3 text-xs text-blue-900 leading-relaxed border border-blue-200 space-y-1.5">
+                <p className="font-semibold">2. Petunjuk Pengisian Singkat:</p>
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                  <li>
+                    <strong>Kolom Wajib:</strong>{" "}
+                    <code className="bg-white px-1 rounded">Username</code> (unik, min. 3 karakter),{" "}
+                    <code className="bg-white px-1 rounded">Nama Lengkap</code>.
+                  </li>
+                  <li>
+                    <strong>Kolom Opsional (Otomatis Default):</strong>{" "}
+                    <code className="bg-white px-1 rounded">No. WhatsApp</code>,{" "}
+                    <code className="bg-white px-1 rounded">Peran</code> (kosong ={" "}
+                    <strong>ORANG_TUA</strong>),{" "}
+                    <code className="bg-white px-1 rounded">Kata Sandi</code> (kosong ={" "}
+                    <strong>Password123!</strong>),{" "}
+                    <code className="bg-white px-1 rounded">Persetujuan WA</code> (Ya/Tidak, default Tidak).
+                  </li>
+                  <li>
+                    <strong>Penautan Siswa Otomatis (Opsional):</strong> Isi{" "}
+                    <code className="bg-white px-1 rounded">NIS Siswa</code> &amp;{" "}
+                    <code className="bg-white px-1 rounded">Hubungan</code> (AYAH/IBU/WALI) pada baris{" "}
+                    <strong>ORANG_TUA</strong> untuk langsung menautkan wali ke siswa.
+                  </li>
+                </ul>
+              </div>
+
+              <form onSubmit={handleImportUsers} className="space-y-3">
+                <div className="space-y-1">
+                  <Label htmlFor="import-users-file">Pilih Berkas (.xlsx / .csv)</Label>
+                  <Input
+                    id="import-users-file"
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={(e) => {
+                      setImportError(null);
+                      setImportFile(e.target.files?.[0] ?? null);
+                    }}
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setOpenImportModal(false)}
+                    disabled={importing}
+                  >
+                    Tutup
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={importing || !importFile}
+                    className="bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    {importing ? "Memproses Impor..." : "Unggah & Impor Akun"}
+                  </Button>
+                </div>
+              </form>
+
+              {importReport && (
+                <div className="space-y-2 border-t pt-3">
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <Badge variant="success">Akun Dibuat: {importReport.berhasilCount}</Badge>
+                    {importReport.relasiCount > 0 && (
+                      <Badge variant="secondary">Relasi Tertaut: {importReport.relasiCount}</Badge>
+                    )}
+                    <Badge variant={importReport.gagalCount > 0 ? "danger" : "secondary"}>
+                      Gagal: {importReport.gagalCount}
+                    </Badge>
+                  </div>
+                  {importReport.barisGagal.length > 0 && (
+                    <div className="max-h-48 overflow-auto rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800 space-y-1">
+                      <p className="font-semibold">Rincian Baris Gagal:</p>
+                      {importReport.barisGagal.map((g, idx) => (
+                        <p key={idx} className="text-[11px]">
+                          <strong>Baris {g.baris}</strong> ({g.username || "-"} / {g.nama || "-"}):{" "}
+                          {g.alasan}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

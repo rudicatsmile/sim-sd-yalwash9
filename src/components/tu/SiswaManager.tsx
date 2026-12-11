@@ -1,11 +1,23 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import { Plus, Upload, Pencil, Trash2, X, Search, Users, GraduationCap, FileSpreadsheet } from "lucide-react";
+import {
+  Plus,
+  Upload,
+  Download,
+  Pencil,
+  Trash2,
+  X,
+  Search,
+  Users,
+  GraduationCap,
+  FileSpreadsheet,
+} from "lucide-react";
 import { siswaSchema } from "@/lib/validators/fase1";
+import { toggleSelectFilteredIds } from "@/lib/validators/siswa-bulk";
 import {
   buildEditKelasOptions,
   formatKelasOptionLabel,
@@ -60,6 +72,12 @@ export function SiswaManager({
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  // Bulk Selection & Action States
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkTargetKelasId, setBulkTargetKelasId] = useState("");
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+  const selectAllCheckboxRef = useRef<HTMLInputElement>(null);
+
   // Modal States
   const [openCreateModal, setOpenCreateModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
@@ -74,6 +92,14 @@ export function SiswaManager({
   useEffect(() => {
     setKelasOptions(kelasList);
   }, [kelasList]);
+
+  useEffect(() => {
+    const validIds = new Set(siswaList.map((s) => s.id));
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [siswaList]);
 
   // Import State
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -281,6 +307,125 @@ export function SiswaManager({
     return matchKelas && matchQuery;
   });
 
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const visibleIds = useMemo(() => filtered.map((s) => s.id), [filtered]);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+  const someVisibleSelected =
+    visibleIds.some((id) => selectedSet.has(id)) && !allVisibleSelected;
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
+  function toggleRowSelection(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  function handleToggleSelectAll(checked: boolean) {
+    setSelectedIds((prev) => toggleSelectFilteredIds(prev, visibleIds, checked));
+  }
+
+  async function handleBulkSetKelas() {
+    if (selectedIds.length === 0) return;
+    if (!bulkTargetKelasId) {
+      setServerError("Pilih kelas tujuan atau opsi Kosongkan Kelas terlebih dahulu.");
+      return;
+    }
+
+    const targetKelasId = bulkTargetKelasId === "__NONE__" ? null : bulkTargetKelasId;
+    setServerError(null);
+    setSuccessMsg(null);
+    setBulkProcessing(true);
+    try {
+      const res = await fetch("/api/siswa/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SET_KELAS",
+          siswaIds: selectedIds,
+          kelasId: targetKelasId,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setServerError(json.error || "Gagal memindahkan kelas siswa terpilih.");
+        return;
+      }
+      const targetLabel = json.kelasNama
+        ? formatKelasShortLabel(json.kelasNama)
+        : "Belum Ada Kelas";
+      setSuccessMsg(`${json.updatedCount ?? selectedIds.length} siswa berhasil dipindahkan ke ${targetLabel}.`);
+      setSelectedIds([]);
+      setBulkTargetKelasId("");
+      await refreshSiswa();
+    } finally {
+      setBulkProcessing(false);
+    }
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.length === 0) return;
+    if (
+      !window.confirm(
+        `Yakin ingin menghapus ${selectedIds.length} siswa yang dipilih?\n\nSiswa yang sudah memiliki riwayat nilai, absensi, tabungan, atau pembayaran akan otomatis dilewati demi menjaga integritas data sekolah.`
+      )
+    ) {
+      return;
+    }
+
+    setServerError(null);
+    setSuccessMsg(null);
+    setBulkProcessing(true);
+    try {
+      const res = await fetch("/api/siswa/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "DELETE",
+          siswaIds: selectedIds,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setServerError(json.error || "Gagal menghapus data siswa terpilih.");
+        return;
+      }
+
+      const deletedCount = Number(json.deletedCount ?? 0);
+      const skippedCount = Number(json.skippedCount ?? 0);
+      const skippedNames = Array.isArray(json.skipped)
+        ? json.skipped
+            .slice(0, 5)
+            .map((x: { nama: string; alasan: string }) => `${x.nama} (${x.alasan})`)
+            .join(", ")
+        : "";
+      const skippedSuffix =
+        skippedCount > 5 ? `, dan ${skippedCount - 5} lainnya` : "";
+
+      if (deletedCount > 0 && skippedCount === 0) {
+        setSuccessMsg(`${deletedCount} siswa berhasil dihapus.`);
+      } else if (deletedCount > 0 && skippedCount > 0) {
+        setSuccessMsg(
+          `${deletedCount} siswa berhasil dihapus. ${skippedCount} siswa dilewati karena masih memiliki riwayat: ${skippedNames}${skippedSuffix}.`
+        );
+      } else if (skippedCount > 0) {
+        setServerError(
+          `Tidak ada siswa yang dihapus. ${skippedCount} siswa dilewati karena masih memiliki riwayat: ${skippedNames}${skippedSuffix}.`
+        );
+      }
+
+      setSelectedIds([]);
+      await refreshSiswa();
+    } finally {
+      setBulkProcessing(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {readOnly && (
@@ -369,10 +514,78 @@ export function SiswaManager({
         </CardHeader>
 
         <CardContent className="p-0">
+          {!readOnly && selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-200 bg-blue-50/90 px-4 py-2.5 text-xs">
+              <div className="flex items-center gap-2">
+                <Badge variant="default" className="bg-blue-600 text-white">
+                  {selectedIds.length} siswa dipilih
+                </Badge>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  disabled={bulkProcessing}
+                  className="text-slate-600 underline hover:text-slate-900"
+                >
+                  Batal Pilih
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <SelectField
+                  aria-label="Target Kelas Massal"
+                  value={bulkTargetKelasId}
+                  onChange={(e) => setBulkTargetKelasId(e.target.value)}
+                  disabled={bulkProcessing}
+                  className="h-8 w-52 bg-white text-xs"
+                >
+                  <option value="">-- Pilih Target Kelas --</option>
+                  <option value="__NONE__">Kosongkan Kelas (Belum Ada Kelas)</option>
+                  {kelasOptions.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {formatKelasOptionLabel(k)}
+                    </option>
+                  ))}
+                </SelectField>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={bulkProcessing || !bulkTargetKelasId}
+                  onClick={handleBulkSetKelas}
+                  className="h-8 bg-white text-xs text-blue-700 border-blue-300 hover:bg-blue-100"
+                >
+                  {bulkProcessing ? "Memproses..." : "Pindahkan Kelas"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={bulkProcessing}
+                  onClick={handleBulkDelete}
+                  className="h-8 bg-red-600 text-xs text-white hover:bg-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                  Hapus Terpilih ({selectedIds.length})
+                </Button>
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50/60">
+                  {!readOnly && (
+                    <th className="py-2.5 pl-4 pr-2 w-10">
+                      <input
+                        ref={selectAllCheckboxRef}
+                        type="checkbox"
+                        aria-label="Pilih semua siswa tampil"
+                        checked={allVisibleSelected}
+                        onChange={(e) => handleToggleSelectAll(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      />
+                    </th>
+                  )}
                   <th className="py-2.5 px-4 font-semibold">NIS</th>
                   <th className="py-2.5 px-4 font-semibold">NISN</th>
                   <th className="py-2.5 px-4 font-semibold">Nama Siswa</th>
@@ -385,13 +598,29 @@ export function SiswaManager({
               <tbody className="divide-y divide-slate-100">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-500 text-sm">
+                    <td colSpan={!readOnly ? 8 : 7} className="py-8 text-center text-slate-500 text-sm">
                       Tidak ditemukan data siswa yang sesuai.
                     </td>
                   </tr>
                 ) : (
                   filtered.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr
+                      key={s.id}
+                      className={`transition-colors ${
+                        selectedSet.has(s.id) ? "bg-blue-50/40" : "hover:bg-slate-50/80"
+                      }`}
+                    >
+                      {!readOnly && (
+                        <td className="py-2.5 pl-4 pr-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih siswa ${s.nama}`}
+                            checked={selectedSet.has(s.id)}
+                            onChange={() => toggleRowSelection(s.id)}
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-2.5 px-4 font-mono text-xs text-slate-700">{s.nis}</td>
                       <td className="py-2.5 px-4 font-mono text-xs text-slate-700">{s.nisn}</td>
                       <td className="py-2.5 px-4 font-medium text-slate-900">{s.nama}</td>
@@ -771,17 +1000,52 @@ export function SiswaManager({
             </div>
 
             <div className="mt-4 space-y-4">
-              <div className="rounded-md bg-blue-50 p-3 text-xs text-blue-800 leading-relaxed border border-blue-200">
-                <p className="font-semibold mb-1">Format Berkas yang Didukung:</p>
-                <p>
-                  Gunakan berkas format <strong>CSV</strong> atau <strong>Excel (.xlsx)</strong>. Kolom header wajib:
+              <div className="rounded-md bg-emerald-50 p-3 text-xs text-emerald-900 border border-emerald-200 space-y-2">
+                <p className="font-semibold">1. Unduh Template Resmi (Sesuai Isi Tabel):</p>
+                <p className="text-[11px] text-emerald-800">
+                  Template Excel sudah dilengkapi lembar <strong>Panduan Pengisian</strong> dan daftar kelas aktif sekolah Anda.
                 </p>
-                <code className="block mt-1 bg-white p-1.5 rounded border border-blue-100 text-[11px] font-mono break-all text-slate-800">
-                  nis, nisn, nama, jenis_kelamin, tempat_lahir, tanggal_lahir, alamat, nama_ayah, nama_ibu, kelas
-                </code>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  * Format tanggal lahir: YYYY-MM-DD (contoh: 2012-05-15).
-                </p>
+                <div className="flex flex-wrap gap-2 pt-0.5">
+                  <a
+                    href="/api/siswa/template?format=xlsx"
+                    download="template-impor-siswa.xlsx"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-medium text-white shadow-sm hover:bg-emerald-800 transition"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download Template Excel (.xlsx)
+                  </a>
+                  <a
+                    href="/api/siswa/template?format=csv"
+                    download="template-impor-siswa.csv"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-3 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download Template CSV
+                  </a>
+                </div>
+              </div>
+
+              <div className="rounded-md bg-blue-50 p-3 text-xs text-blue-900 leading-relaxed border border-blue-200 space-y-1.5">
+                <p className="font-semibold">2. Petunjuk Pengisian Singkat:</p>
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                  <li>
+                    <strong>Kolom Wajib:</strong>{" "}
+                    <code className="bg-white px-1 rounded">NIS</code>,{" "}
+                    <code className="bg-white px-1 rounded">NISN</code>,{" "}
+                    <code className="bg-white px-1 rounded">Nama Siswa</code>,{" "}
+                    <code className="bg-white px-1 rounded">L/P</code> (isi <strong>L</strong> /{" "}
+                    <strong>P</strong> atau Laki-laki / Perempuan),{" "}
+                    <code className="bg-white px-1 rounded">Nama Ayah</code>,{" "}
+                    <code className="bg-white px-1 rounded">Nama Ibu</code>.
+                  </li>
+                  <li>
+                    <strong>Kolom Opsional:</strong>{" "}
+                    <code className="bg-white px-1 rounded">Kelas</code> (isi sesuai kelas aktif, mis. <strong>1</strong> atau <strong>Kelas 1</strong>),{" "}
+                    <code className="bg-white px-1 rounded">Tempat Lahir</code>,{" "}
+                    <code className="bg-white px-1 rounded">Tanggal Lahir</code> (YYYY-MM-DD atau DD/MM/YYYY),{" "}
+                    <code className="bg-white px-1 rounded">Alamat</code>. Jika dikosongkan, sistem mengisi nilai bawaan dan bisa dilengkapi nanti lewat tombol Edit.
+                  </li>
+                </ul>
               </div>
 
               <form onSubmit={handleImport} className="space-y-3">

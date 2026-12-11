@@ -3,24 +3,23 @@ import ExcelJS from "exceljs";
 import { Readable } from "stream";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiAuth } from "@/lib/rbac/guard";
-import { siswaSchema } from "@/lib/validators/fase1";
 import { writeAuditLog } from "@/lib/audit/audit";
 import { getActiveKelasOptionsForActiveTahun } from "@/lib/config/jenjang";
 import { formatKelasShortLabel } from "@/lib/config/kelas-label";
+import {
+  DEFAULT_IMPORT_ALAMAT,
+  DEFAULT_IMPORT_TEMPAT_LAHIR,
+  normalizeImportHeader,
+  normalizeJenisKelamin,
+  normalizeTanggalLahir,
+  siswaImportRowSchema,
+} from "@/lib/validators/siswa-import";
 
 export interface ImportFailedRow {
   baris: number;
   nis: string;
   nama: string;
   alasan: string;
-}
-
-function normalizeHeader(h: string): string {
-  return h
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "_")
-    .replace(/[^a-z0-9_]/g, "");
 }
 
 function cellToString(val: ExcelJS.CellValue): string {
@@ -87,7 +86,7 @@ export async function POST(req: NextRequest) {
   const headerRow = worksheet.getRow(1);
   const colIndexByKey = new Map<string, number>();
   headerRow.eachCell((cell, colNumber) => {
-    const key = normalizeHeader(cellToString(cell.value));
+    const key = normalizeImportHeader(cellToString(cell.value));
     if (key) colIndexByKey.set(key, colNumber);
   });
 
@@ -139,17 +138,29 @@ export async function POST(req: NextRequest) {
 
     const nis = getVal("nis");
     const nisn = getVal("nisn");
-    const nama = getVal("nama", "nama_siswa");
-    const jenisKelamin = getVal("jenis_kelamin", "jk").toUpperCase();
-    const tempatLahir = getVal("tempat_lahir");
-    const tanggalLahir = getVal("tanggal_lahir", "tgl_lahir");
-    const alamat = getVal("alamat");
+    const nama = getVal("nama_siswa", "nama");
+    const rawJenisKelamin = getVal("l_p", "lp", "jenis_kelamin", "jk");
+    const jenisKelamin = normalizeJenisKelamin(rawJenisKelamin) ?? "";
+    const tempatLahir = getVal("tempat_lahir") || DEFAULT_IMPORT_TEMPAT_LAHIR;
+    const rawTanggalLahir = getVal("tanggal_lahir", "tgl_lahir");
+    const tanggalLahir = normalizeTanggalLahir(rawTanggalLahir);
+    const alamat = getVal("alamat") || DEFAULT_IMPORT_ALAMAT;
     const namaAyah = getVal("nama_ayah", "ayah");
     const namaIbu = getVal("nama_ibu", "ibu");
     const kelasNama = getVal("kelas", "nama_kelas");
 
     // Lewati baris yang sepenuhnya kosong
     if (!nis && !nisn && !nama) continue;
+
+    if (!tanggalLahir) {
+      barisGagal.push({
+        baris: r,
+        nis,
+        nama,
+        alasan: `Format tanggal lahir "${rawTanggalLahir}" tidak valid (gunakan YYYY-MM-DD atau DD/MM/YYYY).`,
+      });
+      continue;
+    }
 
     let kelasId: string | null = null;
     if (kelasNama) {
@@ -159,14 +170,14 @@ export async function POST(req: NextRequest) {
           baris: r,
           nis,
           nama,
-          alasan: `Kelas "${kelasNama}" tidak ditemukan pada tahun ajaran aktif.`,
+          alasan: `Kelas "${kelasNama}" tidak ditemukan pada jenjang aktif tahun ajaran ini.`,
         });
         continue;
       }
       kelasId = foundKelasId;
     }
 
-    const parsed = siswaSchema.safeParse({
+    const parsed = siswaImportRowSchema.safeParse({
       nis,
       nisn,
       nama,

@@ -4,6 +4,7 @@ import { checkParentStudentRelation, requireApiAuth } from "@/lib/rbac/guard";
 import { siswaSchema } from "@/lib/validators/fase1";
 import { writeAuditLog } from "@/lib/audit/audit";
 import { isValidJenjangKode } from "@/lib/config/jenjang";
+import { getSiswaDeleteBlockingReasons } from "@/lib/validators/siswa-bulk";
 
 export async function GET(
   req: NextRequest,
@@ -168,24 +169,9 @@ export async function DELETE(
     return NextResponse.json({ error: "Siswa tidak ditemukan." }, { status: 404 });
   }
 
-  const count = existing._count;
-  const hasAcademicRecords =
-    count.absensi > 0 ||
-    count.nilaiFormatif > 0 ||
-    count.nilaiSumatif > 0 ||
-    count.nilaiSTS > 0 ||
-    count.nilaiSAS > 0 ||
-    count.setoranSaliha > 0 ||
-    count.ujianSaliha > 0 ||
-    count.pembelajaranTakhossus > 0 ||
-    count.ujianTakhossus > 0;
+  const reasons = getSiswaDeleteBlockingReasons(existing._count);
 
-  const hasFinancialRecords = count.tabungan > 0 || count.pembayaran > 0;
-
-  if (hasAcademicRecords || hasFinancialRecords) {
-    const reasons: string[] = [];
-    if (hasAcademicRecords) reasons.push("riwayat akademik (nilai/absensi/tahfiz)");
-    if (hasFinancialRecords) reasons.push("riwayat keuangan (tabungan/pembayaran)");
+  if (reasons.length > 0) {
     return NextResponse.json(
       {
         error: `Siswa "${existing.nama}" tidak dapat dihapus karena masih memiliki ${reasons.join(" dan ")}. Data dilindungi demi integritas catatan sekolah.`,
@@ -194,7 +180,7 @@ export async function DELETE(
     );
   }
 
-  if (count.relasiWali > 0) {
+  if (existing._count.relasiWali > 0) {
     await prisma.relasiWaliSiswa.deleteMany({ where: { siswaId: id } });
   }
   await prisma.notifikasi.deleteMany({ where: { siswaId: id } });

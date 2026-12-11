@@ -130,7 +130,7 @@ export function MapelJadwalManager({
   const [newGuruUsername, setNewGuruUsername] = useState("");
   const [newGuruKontak, setNewGuruKontak] = useState("");
   const [newGuruPassword, setNewGuruPassword] = useState("Password123!");
-  const [newGuruPeran, setNewGuruPeran] = useState<"GURU_KELAS" | "GURU_BIDANG">("GURU_KELAS");
+  const [newGuruPeran, setNewGuruPeran] = useState<"GURU_KELAS" | "GURU_BIDANG" | "TIM_KEAGAMAAN">("GURU_KELAS");
   const [guruModalError, setGuruModalError] = useState<string | null>(null);
   const [guruModalSubmitting, setGuruModalSubmitting] = useState(false);
 
@@ -1206,7 +1206,12 @@ export function MapelJadwalManager({
                 <SelectField id="jGuruId" value={jGuruId} onChange={(e) => setJGuruId(e.target.value)}>
                   {gurus.map((g) => (
                     <option key={g.id} value={g.id}>
-                      {g.nama} — {g.peran === "GURU_KELAS" ? "Guru Kelas" : "Guru Bidang"}
+                      {g.nama} —{" "}
+                      {g.peran === "GURU_KELAS"
+                        ? "Guru Kelas"
+                        : g.peran === "TIM_KEAGAMAAN"
+                          ? "Tim Keagamaan"
+                          : "Guru Bidang"}
                     </option>
                   ))}
                 </SelectField>
@@ -1388,11 +1393,21 @@ export function MapelJadwalManager({
                 <SelectField
                   id="newGuruPeran"
                   value={newGuruPeran}
-                  onChange={(e) => setNewGuruPeran(e.target.value as "GURU_KELAS" | "GURU_BIDANG")}
+                  onChange={(e) =>
+                    setNewGuruPeran(
+                      e.target.value as "GURU_KELAS" | "GURU_BIDANG" | "TIM_KEAGAMAAN"
+                    )
+                  }
                 >
                   <option value="GURU_KELAS">Guru Kelas (Bisa Jadi Wali Kelas)</option>
                   <option value="GURU_BIDANG">Guru Bidang (Guru Mata Pelajaran)</option>
+                  <option value="TIM_KEAGAMAAN">Tim Keagamaan (Keagamaan &amp; Jadwal)</option>
                 </SelectField>
+                {newGuruPeran === "TIM_KEAGAMAAN" && (
+                  <p className="text-[11px] text-slate-500">
+                    Akun Tim Keagamaan mengelola modul Keagamaan &amp; dapat dipilih sebagai pengampu Jadwal Mapel (bukan Wali Kelas).
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1">

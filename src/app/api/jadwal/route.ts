@@ -51,9 +51,13 @@ export async function POST(req: NextRequest) {
     where: { id: data.guruId },
     select: { peran: true, statusAktif: true },
   });
-  if (!guru || !guru.statusAktif || !["GURU_BIDANG", "GURU_KELAS"].includes(guru.peran)) {
+  if (
+    !guru ||
+    !guru.statusAktif ||
+    !["GURU_BIDANG", "GURU_KELAS", "TIM_KEAGAMAAN"].includes(guru.peran)
+  ) {
     return NextResponse.json(
-      { error: "Pengampu jadwal harus merupakan guru aktif." },
+      { error: "Pengampu jadwal harus merupakan guru atau tim keagamaan yang aktif." },
       { status: 400 }
     );
   }

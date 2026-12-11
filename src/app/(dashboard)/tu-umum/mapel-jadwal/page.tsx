@@ -42,7 +42,7 @@ export default async function TuMapelJadwalPage() {
       orderBy: [{ hari: "asc" }, { jamMulai: "asc" }],
     }),
     prisma.user.findMany({
-      where: { peran: { in: ["GURU_KELAS", "GURU_BIDANG"] }, statusAktif: true },
+      where: { peran: { in: ["GURU_KELAS", "GURU_BIDANG", "TIM_KEAGAMAAN"] }, statusAktif: true },
       select: { id: true, nama: true, peran: true },
       orderBy: [{ nama: "asc" }],
     }),
